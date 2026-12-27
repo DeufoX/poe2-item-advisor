@@ -1,4 +1,4 @@
-- Botão "Atualizar programa" no rodapé: baixa e instala a versão nova sozinho.
-- Filtro de loot: nenhuma currency fica escondida.
-- Filtro à parte por classe ("PoE2 Advisor - Duelist", por exemplo), que esconde o equipamento fraco para ela.
-- Bases da build brancas e mágicas de ilvl 75+ agora ganham destaque, para craft.
+- A janelinha diz se a arma ou o anel substitui algum dos que você usa, posição por posição.
+- Arma sem qualidade ou sem runa: mostra também quanto ela rende depois de pronta.
+- Item que você está usando aparece como "VOCÊ JÁ USA", em vez de "VENDER NO TRADE".
+- Cintos: o scan só busca os que têm 2 ou mais espaços de charm, e a janelinha avisa quando o cinto tem só 1.

@@ -550,6 +550,12 @@ class Pricer:
             if spirit_need and spirit_need > 0 and category in ("armour.chest", "accessory.amulet"):
                 q.setdefault("stats", []).append({"type": "and", "filters": [
                     {"id": "explicit.stat_3981240776", "value": {"min": max(10, int(min(spirit_need, 60) * 0.8))}}]})
+            # cinto: 2+ espaços de charm (todo cinto tem 1; serve o implícito com 2 ou o mod de +1)
+            if category == "accessory.belt":
+                q.setdefault("stats", []).append({"type": "count", "value": {"min": 1}, "filters": [
+                    {"id": "implicit.stat_1416292992", "value": {"min": 2}},
+                    {"id": "explicit.stat_554899692", "value": {"min": 1}},
+                    {"id": "fractured.stat_554899692", "value": {"min": 1}}]})
             # besta que precisa disparar munição: deixa de fora as que não disparam (Trarthan Cannon)
             if ammo and category == "weapon.crossbow":
                 import weapon_roles

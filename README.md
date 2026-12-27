@@ -4,7 +4,9 @@ Passe o mouse num item no Path of Exile 2, clique o **botão lateral do mouse** 
 
 - **Serve pra sua build?** nota de 0 a 100, comparando mod a mod com o item que o guia do Mobalytics pede naquele slot
 - **Quanto vale**: moedas/runas/essências pelo poe.ninja; únicos e raros por anúncios parecidos no trade oficial
-- **O que fazer**: `USAR / GUARDAR`, `VENDER NO TRADE`, `DESENCANTAR`, `SALVAGE (bancada)` ou `VENDER NO NPC`
+- **Substitui alguma das suas armas ou anéis?** compara com cada posição pelo Path of Building, do jeito que o item está
+  e com 20% de qualidade + a runa da arma que sai
+- **O que fazer**: `USAR / GUARDAR`, `MELHORAR E USAR`, `VOCÊ JÁ USA`, `VENDER NO TRADE`, `DESENCANTAR`, `SALVAGE (bancada)` ou `VENDER NO NPC`
 - **Por quê**: ✔ mods que a build quer (com % do alvo e tier), ✘ mods inúteis, • o que está faltando
 
 ## Baixar

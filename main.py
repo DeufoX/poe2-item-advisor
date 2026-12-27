@@ -28,6 +28,7 @@ import weapon_dps
 import weapon_roles
 import jewels
 import pob_calc
+import swap
 import updater
 import vendor_regex
 import evaluator
@@ -294,6 +295,17 @@ class Overlay:
                 tk.Label(body, text=f"Modelo do guia: {ev.compare_to}", bg=BG, fg=MUTED,
                          font=("Segoe UI", 8)).pack(anchor="w")
 
+        sw = getattr(ev, "swap", None)
+        if sw is not None:                 # substitui alguma das armas/anéis que você usa?
+            col = {"good": theme.GOOD, "mid": GOLD, "bad": theme.BAD, "info": MUTED}
+            box = tk.Frame(body, bg=CARD, padx=8, pady=5, highlightthickness=1, highlightbackground=col[sw.level])
+            box.pack(anchor="w", fill="x", pady=(6, 2))
+            tk.Label(box, text=f"⇄ {sw.title}", bg=CARD, fg=col[sw.level], font=("Segoe UI", 10, "bold"),
+                     wraplength=440, justify="left").pack(anchor="w")
+            for lv, text in swap.lines(sw):
+                tk.Label(box, text=text, bg=CARD, fg=col[lv], font=("Segoe UI", 9), wraplength=440,
+                         justify="left").pack(anchor="w")
+
         self.price_lbl = tk.Label(body, text=f"💰 {price_text}", bg=BG, fg=GOLD,
                                   font=("Segoe UI", 10, "bold"), wraplength=440, justify="left")
         self.price_lbl.pack(anchor="w", pady=(6, 4))
@@ -301,7 +313,8 @@ class Overlay:
         if ev.reasons:
             box = tk.Frame(body, bg=CARD, padx=8, pady=6, highlightthickness=1, highlightbackground="#3a2e20")
             box.pack(anchor="w", fill="x")
-            for sign, text in ev.reasons[:14]:
+            reasons = [r for r in ev.reasons if sw is None or not r[1].startswith("Path of Building")]
+            for sign, text in reasons[:14]:
                 mark = {"+": "✔", "-": "✘", "i": "•"}[sign]
                 tk.Label(box, text=f"{mark} {text}", bg=CARD, fg=REASON_COLOR[sign],
                          font=("Segoe UI", 9), wraplength=440, justify="left").pack(anchor="w")
@@ -400,6 +413,7 @@ class App:
         self.root.after(1500, self._auto_pick_pob)
         self.root.after(4000, self._watch_pob)
         self._upd_busy = False
+        self._swap_last = (None, None)
         if FROZEN:
             threading.Thread(target=updater.cleanup, daemon=True).start()
             if self.cfg.get("check_updates", True):
@@ -2011,7 +2025,7 @@ class App:
                         ev.reasons.append(("i", f"O guia não define {bi.label}; usei o modelo de {bi.model_from}."))
                     if bi.unique and (it.name or "").lower() == bi.unique.lower():
                         ev.score = 100
-                    if ev.score <= 0:
+                    if ev.score <= 0 or getattr(ev, "few_charms", False):
                         continue
                     ex = r["exalted"]
                     batch.append({"bi": bi, "ev": ev, "listing": r["listing"], "listing_item": r["item"], "exalted": ex,
@@ -2400,7 +2414,25 @@ class App:
             pass
 
     def _evaluate(self, item):
-        """Avalia o item copiado. Joia: testa em cada espaço que você tem, com os pesos do seu personagem."""
+        """Avalia o item copiado e diz se você já usa ele ou se substitui alguma das suas armas/anéis."""
+        ev = self._evaluate_item(item)
+        try:
+            ev.worn = swap.worn(item, self.gear)
+            if ev.worn:
+                ev.reasons = [("i", f"Você está usando este item: {ev.worn}.")] + [
+                    r for r in ev.reasons if not r[1].startswith(("Path of Building", "Esse é um item que você já"))]
+            else:
+                # a avaliação roda de novo quando o preço chega: não mede tudo outra vez
+                key = (item.raw, self.calc.loaded, id(self.profile), pob_calc.FOCUS)
+                if self._swap_last[0] != key or self._swap_last[1] is None:
+                    self._swap_last = (key, swap.report(item, self.profile, self.gear, self.calc))
+                ev.swap = self._swap_last[1]
+        except Exception:
+            traceback.print_exc()                  # sem a comparação por arma o resto continua valendo
+        return ev
+
+    def _evaluate_item(self, item):
+        """Joia: testa em cada espaço que você tem, com os pesos do seu personagem."""
         socks = self._sockets()
         if item.slot == "Jewel" and not item.unidentified and self.profile:
             if socks and self.jewel_table and self.calc.loaded:
@@ -2492,6 +2524,13 @@ class App:
             t.insert("end", f"Serve pra build: {ev.score}/100   (modelo do guia: {ev.compare_to})\n"
                             if ev.compare_to else f"Serve pra build: {ev.score}/100\n")
         t.insert("end", f"Preço: {price_text}\n\n", "v")
+        sw = getattr(ev, "swap", None)
+        if sw is not None:
+            tag = {"good": "+", "mid": "i", "bad": "-", "info": "i"}
+            t.insert("end", f"⇄ {sw.title}\n", tag[sw.level])
+            for lv, text in swap.lines(sw):
+                t.insert("end", f"   {text}\n", tag[lv])
+            t.insert("end", "\n")
         for sign, text in ev.reasons:
             t.insert("end", {"+": "✔ ", "-": "✘ ", "i": "• "}[sign] + text + "\n", sign)
         t.configure(state="disabled")

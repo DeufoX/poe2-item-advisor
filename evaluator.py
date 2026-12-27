@@ -1,4 +1,5 @@
 """Compara o item com a build e decide: usar, vender no trade, desencantar ou vender no NPC."""
+import re
 from dataclasses import dataclass, field
 
 from build_loader import BuildProfile, SLOT_PT, defence_types, def_names
@@ -15,6 +16,7 @@ SALVAGE = "SALVAGE (bancada)"
 VENDOR = "VENDER NO NPC"
 KEEP = "GUARDAR (moeda)"
 CRAFT = "BASE DE CRAFT"
+IMPROVE = "MELHORAR E USAR"
 
 
 @dataclass
@@ -106,7 +108,33 @@ def _pob_compare(ev, item, pos=None, role=None):
     return True
 
 
+MIN_CHARM_SLOTS = 2                   # cinto com menos que isso não serve
+
+
+def charm_slots(item):
+    """Espaços de charm do cinto; None quando o texto não diz."""
+    prop = re.search(r"\d+", str(item.properties.get("Charm Slots", "")))
+    if prop:
+        return int(prop.group(0))
+    vals = [m.value for m in item.mods if re.search(r"charm slots?( \(global\))?$", m.key) and m.value]
+    return int(sum(vals)) if vals else None
+
+
 def evaluate(item: Item, profile: BuildProfile | None, gear=None, compare=True, target=None) -> Evaluation:
+    """_evaluate + a regra dos cintos: com menos de 2 espaços de charm não serve (o PoB não conta isso)."""
+    ev = _evaluate(item, profile, gear, compare, target)
+    if item.slot == "Belt" and profile is not None and not item.unidentified and item.rarity != "Unique":
+        n = charm_slots(item)
+        if n is not None and n < MIN_CHARM_SLOTS:
+            ev.score = min(ev.score, 20)
+            ev.reasons.insert(0, ("-", f"Só {n} espaço de charm: o cinto precisa ter pelo menos {MIN_CHARM_SLOTS}."))
+            ev.few_charms = True
+        elif n is not None:
+            ev.reasons.append(("+", f"{n} espaços de charm."))
+    return ev
+
+
+def _evaluate(item: Item, profile: BuildProfile | None, gear=None, compare=True, target=None) -> Evaluation:
     """Nota do item para a build. Com `gear` (seu equipamento/resistências) a nota considera o teto de 75%
     e compara com o item que você usa hoje no mesmo slot.
     target: posição do guia que está sendo procurada (scan); para armas a comparação é só com o que
@@ -424,9 +452,20 @@ def decide(ev: Evaluation, value_ex: float | None, cfg: dict, pricer=None):
         ev.verdicts.append(("IDENTIFICAR", "#6fb7ff"))
         return ev
 
+    if getattr(ev, "worn", ""):           # nunca mandar vender o que está equipado
+        ev.verdicts.append((f"VOCÊ JÁ USA ({ev.worn})", "#4fd16b"))
+        return ev
+
+    sw = getattr(ev, "swap", None)        # comparado com cada arma/anel que você usa
     better = ev.current_score is None or ev.score > ev.current_score + 3
-    if getattr(ev, "jewel_use", False) or (item.is_equipment and ev.score >= good and better):
+    if sw is not None:
+        use = sw.level == "good"
+    else:
+        use = item.is_equipment and ev.score >= good and better
+    if getattr(ev, "jewel_use", False) or use:
         ev.verdicts.append((USE, "#4fd16b"))
+    elif sw is not None and sw.level == "mid":
+        ev.verdicts.append((IMPROVE, "#c9d36b"))
 
     if value_ex is not None and value_ex >= sell_min:
         ev.verdicts.append((TRADE, "#e7c35a"))
