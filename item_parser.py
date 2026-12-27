@@ -160,7 +160,7 @@ def parse(text: str, known_bases=None) -> Item:
                 head_txt = re.sub(r'"[^"]*"', "", line)          # sem o nome do mod, que pode ter qualquer palavra
                 a = (re.search(r"\b(Prefix|Suffix)\b", head_txt, re.I)
                      or re.search(r"\b(Implicit|Unique|Desecrated)\b", head_txt, re.I))
-                k = re.search(r"\b(Implicit|Desecrated|Fractured)\b", head_txt, re.I)
+                k = re.search(r"\b(Implicit|Desecrated|Fractured|Crafted)\b", head_txt, re.I)
                 pending_kind = k.group(1).lower() if k else None      # nem sempre a linha traz "(implicit)" no fim
                 t = re.search(r"(?:Tier|Rank):\s*(\d+)", line, re.I)
                 n = re.search(r'"([^"]+)"', line)

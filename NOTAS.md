@@ -1,5 +1,2 @@
-- Avaliar craft: item com mod do abismo ainda escondido agora mostra quais mods escolher no Well of Souls, do melhor para o pior, e se vale o Omen of Abyssal Echoes (um reroll das opções).
-- Os mods exclusivos do abismo (Ulaman, Amanamu, Kurgal) entram na conta, com os omens que garantem cada um deles.
-- Novas currencies no caminho do craft: Alloys do Verisium e as que põem Forgemark (Crimson, Sanguine e Sovereign Iron, os Hides e os Golds).
-- Mods "while Surrounded" contam pela metade, porque valem no mapa e quase nunca em boss; os que dependem de Ready Stance ou Buried Blades aparecem com aviso.
-- Quarterstaff: as essências usavam a tabela de mods do Staff; corrigido.
+- Avaliar craft: corrigido o caminho que sugeria duas essências no mesmo item. O jogo só aceita um mod "crafted" (de essência ou Alloy) por item; agora o programa escolhe em qual essência vale gastar essa vaga.
+- Os Omens of Crystallisation também entram na conta com as Alloys.

@@ -37,6 +37,7 @@ BONE = {"Weapon": "Preserved Jawbone", "Quiver": "Preserved Jawbone", "Ring": "P
         "Amulet": "Preserved Collarbone", "Belt": "Preserved Collarbone"}         # o resto (armadura): Rib
 SWAP_ESSENCES = ("Essence of Hysteria", "Essence of Delirium", "Essence of Horror", "Essence of Insanity",
                  "Essence of the Abyss", "Essence of the Breach", "Essence of the Sanguar", "Bloodbound Essence")
+# Essências e Alloys põem um mod "crafted", e cada item só pode ter um (o jogo recusa a segunda).
 # Verisium: tira um mod ao acaso e garante este (poe2db, dezembro de 2026); tipo de base -> mod no PoB
 _MARTIAL = ("One Hand Sword", "One Hand Axe", "One Hand Mace", "Two Hand Sword", "Two Hand Axe", "Two Hand Mace", "Spear",
             "Bow", "Warstaff", "Dagger", "Crossbow", "Flail", "Talisman")
@@ -164,6 +165,7 @@ class Affix:
     lines: list
     desecrated: bool = False
     fractured: bool = False
+    crafted: bool = False         # veio de essência ou Alloy: o jogo só aceita um por item
     level: int = 1                # nível do mod (para o Omen of Whittling)
     eff: tuple = field(default=None, repr=False, compare=False)       # efeito já calculado (Model.effect)
 
@@ -188,7 +190,8 @@ def affixes(item):
             f = next((f for f in fams.values() if f.keys == {base_key(key)} and side in ("", f.side)), None)
             if f:
                 side, group = f.side, f.group
-        out.append(Affix(side, group, [m.text], m.kind == "desecrated", m.kind == "fractured"))
+        out.append(Affix(side, group, [m.text], m.kind == "desecrated", m.kind == "fractured",
+                         m.kind == "crafted" or m.affix_name in ("Verisium", "of the Stars", "Essences", "of the Essence")))
         last = (e, {key})
     return out
 
@@ -476,9 +479,8 @@ class Sim:
         up = [x for x in up if not any(y[0] >= x[0] and y[1].cost < x[1].cost for y in up)]      # pior e mais cara: fora
         self.moves["rare"] += [x[1] for x in sorted(up, key=lambda x: -x[0])[:8]]
         for _g, mv, f, _t in sorted((x for x in perfect if x[0] > base + 1), key=lambda x: -x[0])[:8]:
-            opts = [mv] if mv.name in ALLOYS else [
-                mv, Move("perfect", mv.name, "prefix", "Omen of Sinistral Crystallisation"),
-                Move("perfect", mv.name, "suffix", "Omen of Dextral Crystallisation")]
+            opts = [mv, Move("perfect", mv.name, "prefix", "Omen of Sinistral Crystallisation"),
+                    Move("perfect", mv.name, "suffix", "Omen of Dextral Crystallisation")]
             self.moves["fix"] += [x for x in opts if x.cost is not None]
 
         # omen do lorde só entra se algum mod dele render na build (senão empata com o osso puro)
@@ -507,7 +509,7 @@ class Sim:
     def essence_mod(self, name):
         if name not in self.made:
             f, texts = self.ess[name]
-            self.made[name] = [Affix(f.side, f.group, roll(texts, v), level=f.tiers[0][0]) for v in _VALUES]
+            self.made[name] = [Affix(f.side, f.group, roll(texts, v), crafted=True, level=f.tiers[0][0]) for v in _VALUES]
         return self.rng.choice(self.made[name])
 
     def add(self, st, min_level, side=""):
@@ -525,8 +527,8 @@ class Sim:
             out = [a for a in out if a.level == low]
         if mv.kind == "perfect":           # precisa sobrar lugar para o mod garantido
             f = self.ess[mv.name][0]
-            if any(a.group == f.group for a in st.affs):
-                return []
+            if any(a.group == f.group or a.crafted for a in st.affs):
+                return []                  # "This item already has a crafted Mod"
             if not st.free(f.side):
                 out = [a for a in out if a.side == f.side]
         elif mv.kind == "bone":
@@ -719,16 +721,26 @@ class Sim:
             stages.append(("aug", [None] + mv["aug"]))
         if st.rarity == "Normal":
             stages.append(("start", mv["start"]))
-        beam = [score(plan)]
-        for _round in range(2):
-            for attr, opts in stages:
-                cand = {r.plan: r for r in beam}
-                for r in beam[:2]:
-                    for o in opts:
-                        p = _with(r.plan, attr, o)
-                        cand[p] = score(p)
-                beam = _rank(list(cand.values()))[:3]
-        final = [self.run(st, r.plan, SAMPLES) for r in beam]
+
+        def climb(seed, stages):
+            beam = [score(seed)]
+            for _round in range(2):
+                for attr, opts in stages:
+                    cand = {r.plan: r for r in beam}
+                    for r in beam[:2]:
+                        for o in opts:
+                            p = _with(r.plan, attr, o)
+                            cand[p] = score(p)
+                    beam = _rank(list(cand.values()))[:3]
+            return beam
+        found = climb(plan, stages)
+        # só cabe um mod crafted: testa também guardar essa vaga para a essência Perfect do fim
+        late = [m for m in mv["fix"] if m.kind == "perfect"]
+        if st.rarity != "Rare" and late and plan.rare.kind == "regal":
+            seed = _rank([score(_with(plan, "fix", m)) for m in late])[0].plan
+            keep = {"rare": [m for m in mv["rare"] if m.kind == "regal"], "fix": late}
+            found += climb(seed, [(a, keep.get(a, o)) for a, o in stages])
+        final = [self.run(st, p, SAMPLES) for p in dict.fromkeys(r.plan for r in found)]
         return _rank(final)
 
     def first(self, st, plan):
@@ -766,6 +778,9 @@ def _rank(res):
     return sorted(res, key=lambda r: (not ok(r), -net(r)))
 
 
+_ONE_CRAFTED = " (o jogo recusa se o item já levou essência ou Alloy)"
+
+
 def _path(sim, st, plan):
     """O caminho em passos, do ponto em que o item está."""
     out = []
@@ -790,7 +805,7 @@ def _path(sim, st, plan):
         what = {"perfect": "tira um mod e garante ", "chaos": "troca um mod", "annul": "tira um mod",
                 "forge": "marque o pior mod, que vira outro ao acaso (fraturado)"}[plan.fix.kind]
         if plan.fix.kind == "perfect":
-            what += _name(None, sim.ess[plan.fix.name][1])
+            what += _name(None, sim.ess[plan.fix.name][1]) + (_ONE_CRAFTED if st.rarity == "Rare" else "")
         add(plan.fix, f": {what}" + ("" if full else ", se tiver sobrado mod ruim"))
     return out
 
@@ -930,7 +945,7 @@ def advise(item, profile, gear, calc, check=lambda: None):
             if not wins and r.p >= MIN_CHANCE:
                 head = Advice(GO, f"Última tentativa: {mv.label} ({_ex(mv.cost)})")
                 lines.append(("info", f"Hoje não ganha de {rival} ({place}): {summary_now}."))
-            what = "troca o mod que você escolher (o pior) por outro ao acaso" if mv.kind == "forge" else "tira um mod" + (f" e garante {_name(None, sim.ess[mv.name][1])}" if mv.kind == "perfect" else
+            what = "troca o mod que você escolher (o pior) por outro ao acaso" if mv.kind == "forge" else "tira um mod" + (f" e garante {_name(None, sim.ess[mv.name][1])}{_ONE_CRAFTED}" if mv.kind == "perfect" else
                                     "" if mv.kind == "annul" else " e põe outro")
             if wins or r.p >= MIN_CHANCE:
                 lines.append(("good" if worse < 0.35 else "mid",

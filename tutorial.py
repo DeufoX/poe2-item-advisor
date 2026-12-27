@@ -76,6 +76,7 @@ sozinho — não mexa no mouse uns segundos). O scan do mercado faz isso antes d
   As chances são estimadas (o jogo não publica o peso dos mods). Ficam de fora: Vaal, Divine, Fracturing Orb, Mirror,
   Hinekora's Lock, Recombinator, catalisadores, Bloodvials, Omen of Putrefaction e Sanctification. Os líquidos do Delirium
   só servem em joia e amuleto.
+• Essência e Alloy põem um mod "crafted", e o jogo só aceita um por item: usou uma, não dá para usar a segunda.
 • Já usou o osso? Copie o item antes de abrir o Well of Souls: ele lista quais mods escolher, do melhor para o pior, e
   diz se vale comprar o Omen of Abyssal Echoes (um reroll das opções).
 • Cinto: precisa ter 2 ou mais espaços de charm; com 1 o programa não recomenda, e o scan nem traz.
