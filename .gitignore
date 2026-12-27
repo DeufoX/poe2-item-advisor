@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+cache/
+_update/
+build/
+dist/
+*.spec
+*.zip
+*.log
+# dados de cada pessoa: nunca vão para o repositório
+config.json
+meu_equipamento.json
+*.build

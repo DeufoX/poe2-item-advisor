@@ -1,0 +1,4 @@
+- Botão "Atualizar programa" no rodapé: baixa e instala a versão nova sozinho.
+- Filtro de loot: nenhuma currency fica escondida.
+- Filtro à parte por classe ("PoE2 Advisor - Duelist", por exemplo), que esconde o equipamento fraco para ela.
+- Bases da build brancas e mágicas de ilvl 75+ agora ganham destaque, para craft.

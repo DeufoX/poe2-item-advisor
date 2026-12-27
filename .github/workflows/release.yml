@@ -1,0 +1,44 @@
+# Tag "v1.2.0" -> gera o .exe, testa se abre e publica o Release que o botão "Atualizar programa" baixa.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Dependencias
+        run: |
+          python -m venv .venv
+          .venv\Scripts\python.exe -m pip install -r requirements-build.txt
+      - name: Confere a versao
+        run: |
+          $v = .venv\Scripts\python.exe -c "import version; print(version.VERSION)"
+          if ("v$v" -ne "${{ github.ref_name }}") { throw "a tag ${{ github.ref_name }} nao bate com version.py ($v)" }
+      - name: Gera o .exe
+        run: |
+          .\build_exe.bat "$pwd\dist" "$pwd\build"
+          $d = "$pwd\dist\PoE2 Item Advisor"
+          if (-not (Test-Path "$d\PoE2 Item Advisor.exe")) { throw "o .exe nao foi gerado" }
+          .venv\Scripts\python.exe -c "import sys,tutorial;open(sys.argv[1],'w',encoding='utf-8-sig').write(tutorial.TEXT)" "$d\LEIA-ME.txt"
+          Compress-Archive -Path $d -DestinationPath "PoE2-Item-Advisor.zip"
+      - name: Testa se abre
+        run: |
+          $d = "$pwd\dist\PoE2 Item Advisor"
+          $p = Start-Process "$d\PoE2 Item Advisor.exe" -PassThru
+          Start-Sleep 15
+          if (Test-Path "$d\cache\erros.txt") { Get-Content "$d\cache\erros.txt" }
+          if ($p.HasExited) { throw "o programa fechou sozinho" }
+          Stop-Process -Id $p.Id -Force
+      - name: Publica
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" "PoE2-Item-Advisor.zip" --title "PoE2 Item Advisor ${{ github.ref_name }}" --notes-file NOTAS.md

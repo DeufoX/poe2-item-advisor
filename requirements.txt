@@ -1,0 +1,12 @@
+﻿keyboard>=0.13
+requests>=2.31
+charset_normalizer>=3
+pynput>=1.7
+pillow>=10
+winrt-runtime>=2
+winrt-Windows.Media.Ocr>=2
+winrt-Windows.Graphics.Imaging>=2
+winrt-Windows.Storage.Streams>=2
+winrt-Windows.Foundation>=2
+winrt-Windows.Foundation.Collections>=2
+winrt-Windows.Globalization>=2

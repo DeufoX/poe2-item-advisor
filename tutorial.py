@@ -1,0 +1,125 @@
+"""Texto do tutorial (aba "Como instalar" e arquivo LEIA-ME que vai junto do .exe)."""
+
+TEXT = r"""PoE2 ITEM ADVISOR — COMO USAR
+==============================
+
+1) ABRIR O PROGRAMA
+-------------------
+• Extraia o .zip numa pasta sua (ex.: Documentos\PoE2 Item Advisor) e abra "PoE2 Item Advisor.exe".
+• O Windows pode avisar "O Windows protegeu o computador" (o programa não tem assinatura digital):
+  clique em "Mais informações" → "Executar assim mesmo".
+• O programa guarda as configurações nessa mesma pasta. Cada pessoa usa a sua cópia.
+
+2) A BUILD QUE VOCÊ SEGUE (Mobalytics, Maxroll, poe.ninja…)
+-----------------------------------------------------------
+O programa lê os arquivos .build do planejador de builds do próprio jogo, nesta pasta:
+
+    Documentos\My Games\Path of Exile 2\BuildPlanner
+
+  (Com o OneDrive ligado, Documentos fica em ...\OneDrive\Documentos — o programa acha sozinho.
+   Pode organizar em subpastas dentro de BuildPlanner. Se os arquivos estiverem em outro lugar,
+   clique em "Pasta…" ao lado de "Recarregar" e escolha a pasta.)
+
+• Mobalytics: abra o guia da build, vá na parte "Build Planner Export" e clique em "Download Build File".
+  Salve (ou mova) o arquivo .build para a pasta acima. Se o guia tiver várias etapas (Ato 1, Ato 4, endgame…),
+  baixe todas: o programa junta as etapas da mesma build.
+• Maxroll e outros sites: se o planner tiver a opção de baixar o arquivo .build (para o planejador do jogo),
+  salve na mesma pasta.
+• poe.ninja: na página de um personagem tem o botão "Build Planner" para exportar o arquivo.
+• Path of Building: aba "Import/Export Build" → "Export to in-game build planner".
+• No programa: escolha a Build e a Etapa lá em cima (botão "Recarregar" se acabou de salvar o arquivo).
+• Nomes: o programa mostra o NOME DO ARQUIVO. Para deixar mais fácil de ler, renomeie os arquivos no formato
+  "Etapa - Nome da build" (ex.: "Endgame - Shield Wall") e clique em "Recarregar". Arquivos da mesma build
+  (mesmo link do guia) ficam juntos, mesmo com nomes diferentes.
+• Defesa: marque lá em cima o tipo de defesa que a build usa — Armadura, Evasão, Escudo de energia, ou dois
+  deles para bases mistas (ex.: Armadura + Evasão). O programa só recomenda e procura bases com o que você
+  marcou; base mista com só um tipo marcado conta pela metade. A escolha fica guardada para cada build.
+
+3) PATH OF BUILDING (PoE2) — para o programa conhecer o SEU personagem
+----------------------------------------------------------------------
+Com ele o programa sabe seus itens, gemas, árvore e resistências, e calcula quanto cada item muda o seu
+dano e a sua vida (o mesmo cálculo do PoB).
+
+  a. Instale o "Path of Building Community (PoE2)": no site
+     github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2 → "Releases" → baixe o instalador (Setup) e instale.
+  b. Abra o PoB e clique em "New" (build nova).
+  c. Clique em "Import/Export Build" → "Authorize with Path of Exile". O navegador abre o site oficial da GGG:
+     faça login com a SUA conta e autorize. (A senha fica só no site da GGG; este programa nunca vê sua senha.)
+  d. Escolha o realm "PoE2", clique "Start", escolha a liga e o personagem.
+  e. Clique "Passive Tree and Jewels" (confirme com Import) e depois "Items and Skills".
+  f. Salve com Ctrl+S e dê um nome (ex.: o nome do personagem).
+  g. No programa, aba "Meu equipamento": ele escolhe sozinho a build do PoB da mesma CLASSE da build que você
+     segue (se houver dois personagens da mesma classe, ele pergunta qual é o seu).
+  h. Escolha em "Você está no:" o ato em que você está (muda a penalidade de resistência).
+
+Para atualizar depois de trocar de equipamento: botão "🔄 Atualizar" (o programa abre o PoB, importa e salva
+sozinho — não mexa no mouse uns segundos). O scan do mercado faz isso antes de buscar.
+
+4) NO JOGO
+----------
+• Passe o mouse em cima do item e aperte o botão do mouse escolhido (padrão: botão lateral da frente).
+  O programa copia o item (Ctrl+Alt+C, que traz os tiers) e mostra a janelinha:
+  serve pra build? quanto vale? usar, vender no trade, base de craft, desencantar ou vender no NPC?
+• Joia: o programa testa a joia em cada espaço que você tem (árvore e itens), diz em qual colocar e o que muda.
+  Precisa do personagem no PoB; joia nova encaixada só conta depois de atualizar o PoB.
+• Item no chão: o jogo não copia; o programa lê a tela (confira os números).
+• Uma tecla por clique, só quando você aperta (nada automático dentro do jogo).
+
+5) AS ABAS
+----------
+• Como usar: instruções rápidas e um resumo das abas; depois de pegar um item, a avaliação dele com todos
+  os motivos (inclui tier de cada mod, potencial e custo de craft).
+• Compras: o que a build pede em cada slot, com link para o trade.
+• Scan: procura itens baratos para a sua build (filtros por slot, nota, preço; ordena por ganho do PoB).
+  Armas: busca na ordem Arma 1, Mão secundária 1, Arma 2, Mão secundária 2, Arma 3, Mão secundária 3 (o número é
+  o conjunto de armas) e compara cada uma com o que você usa naquela mesma posição, com aquele conjunto na mão.
+  Besta com granadas (Gemling): a arma da munição (Incendiary Shot) e a das granadas são medidas cada uma com a sua
+  habilidade. Canhão "Cannot load or fire Ammunition" (Trarthan Cannon) só é sugerido para a arma das granadas.
+  Prioridade "Sobrevivência" dá mais peso ao EHP (vida, armadura, evasão, resistências) e menos ao DPS.
+  "Manter os únicos que uso" não busca troca para slots onde você usa um único.
+  "Buscar joias (N espaços)": o PoB conta os espaços de joia que você tem (nós da árvore e itens com espaço de
+  joia) e quanto cada mod de joia rende no seu personagem. O scan procura joias com os melhores mods, testa cada uma em
+  todos os espaços e marca com ★ a sugerida para cada um. Para procurar só joias, escolha "Joias" em Slot.
+  A conta de cada ★ é com uma joia por vez: depois de comprar a primeira, atualize o PoB e escaneie de novo.
+  Pegou mais um espaço na árvore? Reimporte no PoB (botão Atualizar) para ele entrar na conta.
+  Sem o PoB, o scan usa as joias do guia, quando o arquivo da build tem "advisor_jewels" (joias montadas pelo
+  que os jogadores da liga usam; o Mobalytics não traz joia). Elas também aparecem em Compras.
+  "⏹ Parar busca" interrompe na hora e deixa na tabela o que já foi achado. Trocar de build ou de etapa também para
+  a busca. Se a build e o personagem do PoB forem de classes diferentes, o programa pergunta antes de escanear.
+  Anéis: Anel 1 e Anel 2 são buscados e comparados separados, cada um com o anel que você usa naquela posição.
+  O duplo clique confere antes se o item ainda está à venda; se já saiu, a linha fica marcada como "saiu".
+  Duplo clique abre o anúncio no site (o botão verde "Travel to Hideout" leva ao hideout do vendedor).
+• Revenda: anúncios bem abaixo do preço normal para comprar e revender — itens em lote (runas, essências,
+  omens…) no câmbio do trade, ou únicos da sua lista. O câmbio do trade deixa poucas buscas por minuto: é lento.
+• Economia: quanto vale cada moeda/item em Exalted e Chaos, e o que fazer (vender, juntar em lote, largar).
+  O programa guarda as cotações e, depois de 12 h, diz em qual moeda vale guardar o saldo.
+• Filtro: cria dois filtros a partir do que você usa (NeverSink etc.) + destaques do programa (itens caros, bases
+  de craft de topo, bases e únicos da build):
+  "PoE2 Advisor" (geral) e "PoE2 Advisor - Classe" (ex.: Duelist), que também esconde o equipamento fraco: armas que
+  a classe não usa, defesas que a build não usa e bases antigas. Nenhum dos dois esconde currency.
+  O da classe nunca esconde únicos, joias, anéis, amuletos, cintos, itens com qualidade/soquetes extras nem raros de
+  tier alto. No jogo: Opções → Jogo → Filtro de itens → escolha um deles. Ao gerar de novo, clique em Recarregar.
+  Trocou de personagem? Escolha a build dele no programa (gera o filtro da classe) e troque o filtro no jogo.
+• Sessão: lê o log do jogo (Client.txt) e mostra tempo por mapa, mapas feitos, mortes, tempo parado em
+  hideout/cidade e quanto valeram os itens avaliados em cada mapa. Preencha o saldo do começo e o atual para
+  ver o ganho por hora.
+• Equipamento: personagem do PoB, ato atual, habilidade usada para o DPS, resistências.
+• Regex: texto para colar na busca dos vendedores NPC (destaca itens úteis para a build).
+• Gemas: as gemas da etapa escolhida.
+
+"Seguir o jogo" (lá em cima): pelo log do jogo o programa ajusta sozinho o seu nível, o ato (penalidade de
+resistência) e a etapa do guia enquanto você está na campanha. As etapas de endgame você escolhe.
+
+A janelinha: arraste pelo título; "📌 Fixar aqui" faz ela abrir sempre no mesmo lugar; Ctrl+Alt+H esconde ou
+mostra de novo a última avaliação.
+
+"⬇ Atualizar programa" (no rodapé): procura a versão nova no GitHub, baixa, confere e instala; o programa fecha e
+reabre sozinho, com suas configurações e seu equipamento. Ao abrir, ele só avisa no botão quando há versão nova.
+
+6) PROBLEMAS
+------------
+• "Nenhuma build do PoB encontrada": salve a build no PoB (Ctrl+S) e clique ↻ na aba Meu equipamento.
+• "o login do PoB venceu": no PoB, clique "Authorize with Path of Exile" de novo.
+• O trade às vezes pede para esperar (muitas buscas): o programa espera sozinho.
+• Se o programa fechar sozinho, os arquivos cache\erros.txt e cache\queda.txt dizem o motivo.
+"""
