@@ -2,7 +2,8 @@
 
 Os blocos do programa vêm primeiro (no PoE o primeiro bloco que bate decide como o item aparece) e depois
 vem o filtro escolhido no jogo, inteiro. O que o programa destaca:
-  1. moedas/fragmentos/runas/essências etc. pelo preço do poe.ninja (3 níveis);
+  1. moedas/fragmentos/runas/essências etc. pelo preço do poe.ninja (3 níveis; vermelho, rosa e roxo, para não
+     confundir com mágico, raro e único), e as baratas na mesma cor;
   2. bases de craft de topo com nível de item alto (brancas e mágicas);
   3. bases que a sua build usa (raras, e brancas/mágicas boas para craft) e os únicos que a build pede.
 Além disso:
@@ -115,12 +116,15 @@ def _block(comment, conds, style, action="Show"):
 
 STYLE_T1 = ["SetFontSize 45", "SetTextColor 255 255 255 255", "SetBorderColor 255 255 255 255",
             "SetBackgroundColor 200 20 20 255", "PlayAlertSound 6 300", "PlayEffect Red", "MinimapIcon 0 Red Star"]
-STYLE_T2 = ["SetFontSize 42", "SetTextColor 30 20 0 255", "SetBorderColor 30 20 0 255",
-            "SetBackgroundColor 240 160 40 255", "PlayAlertSound 1 250", "PlayEffect Orange",
-            "MinimapIcon 1 Orange Star"]
-STYLE_T3 = ["SetFontSize 40", "SetTextColor 255 225 140 255", "SetBorderColor 227 192 122 255",
-            "SetBackgroundColor 40 30 15 240", "PlayAlertSound 2 200", "PlayEffect Yellow",
-            "MinimapIcon 2 Yellow Circle"]
+# do nível 2 para baixo tudo é rosa/roxo: azul, amarelo e laranja são as cores de mágico, raro e único
+STYLE_T2 = ["SetFontSize 42", "SetTextColor 255 255 255 255", "SetBorderColor 255 255 255 255",
+            "SetBackgroundColor 215 0 150 255", "PlayAlertSound 1 250", "PlayEffect Pink",
+            "MinimapIcon 1 Pink Star"]
+STYLE_T3 = ["SetFontSize 40", "SetTextColor 255 225 255 255", "SetBorderColor 255 120 255 255",
+            "SetBackgroundColor 140 0 150 255", "PlayAlertSound 2 200", "PlayEffect Purple",
+            "MinimapIcon 2 Purple Circle"]
+STYLE_T4 = ["SetFontSize 36", "SetTextColor 255 190 255 255", "SetBorderColor 190 80 200 255",
+            "SetBackgroundColor 90 0 100 245"]
 STYLE_CRAFT = ["SetFontSize 40", "SetTextColor 150 255 255 255", "SetBorderColor 0 220 220 255",
                "SetBackgroundColor 10 40 45 240", "PlayAlertSound 5 200", "PlayEffect Cyan",
                "MinimapIcon 1 Cyan Diamond"]
@@ -132,8 +136,8 @@ STYLE_BUILD_UNIQUE = ["SetFontSize 44", "SetTextColor 175 96 37 255", "SetBorder
 
 
 # moeda que o filtro base escondia: aparece, mas discreta e sem som
-STYLE_PLAIN = ["SetFontSize 32", "SetTextColor 200 190 160 255", "SetBorderColor 110 100 80 255",
-               "SetBackgroundColor 20 20 20 200"]
+STYLE_PLAIN = ["SetFontSize 32", "SetTextColor 225 150 225 255", "SetBorderColor 110 50 120 255",
+               "SetBackgroundColor 35 0 42 220"]
 STYLE_HIDE = ["SetFontSize 18", "SetBorderColor 0 0 0 0", "SetBackgroundColor 20 20 0 0", "DisableDropSound True"]
 
 # tipo de base (PoB) -> nome da classe no filtro
@@ -275,7 +279,22 @@ def weak_blocks(stages, defences=(), char_level=None):
     return out, info
 
 
-def build_blocks(pricer, profile=None, char_level=None, opts=None):
+def exchange_names(pricer, base_txt=""):
+    """Tudo que se troca no Currency Exchange (menos waystones e gemas, que têm cores próprias).
+    A lista do site tem nomes que não existem como item, e um deles faria o jogo recusar o filtro inteiro:
+    só entra o que também está no poe.ninja ou no filtro base."""
+    try:
+        st = json.loads((CACHE / "trade_static.json").read_text(encoding="utf-8"))["result"]
+    except Exception:
+        return set()
+    names = {e["text"] for g in st if g["id"] not in ("Waystones", "UncutGems", "LineageSupportGems")
+             for e in g["entries"] if e.get("text")}
+    base = {n for ln in base_txt.splitlines() if re.match(r"\s*BaseType\b", ln) for n in _values(ln)}
+    real = base | {r["name"] for r in pricer.ninja_rows if r["cat"] in NINJA_CATS}
+    return names & real | {n for n in base if re.fullmatch(r"[A-Z][\w' ]+ Shard", n)}
+
+
+def build_blocks(pricer, profile=None, char_level=None, opts=None, base_txt=""):
     """Blocos do programa e um resumo do que entrou."""
     opts = opts or {}
     valid, uniques = _valid_names()
@@ -299,6 +318,12 @@ def build_blocks(pricer, profile=None, char_level=None, opts=None):
         if names:
             out.append(_block(txt, [f"BaseType == {_q(names)}"], style))
             info.append(f"{len(names)} itens que {txt.replace('vale', 'valem', 1)}")
+    if opts.get("currency", True):
+        rest = exchange_names(pricer, base_txt) - t1 - t2 - t3
+        if rest:
+            out.append(_block("currency barata em pilha", ["StackSize >= 10", f"BaseType == {_q(rest)}"], STYLE_T3))
+            out.append(_block("currency barata", [f"BaseType == {_q(rest)}"], STYLE_T4))
+            info.append(f"{len(rest)} currencies baratas com a mesma cor das outras (rosa/roxo)")
 
     if opts.get("craft", True):
         import craft
@@ -350,11 +375,10 @@ def write(pricer, profile=None, char_level=None, opts=None, out_dir=None, cls=""
     """Escreve 'PoE2 Advisor.filter' (geral) e, com a classe, 'PoE2 Advisor - <Classe>.filter' na pasta do jogo.
     Devolve (arquivos escritos, resumo, nome do filtro base)."""
     opts = opts or {}
-    blocks, info = build_blocks(pricer, profile, char_level, opts)
     base_path, base_name = current_filter_file()
-    base_txt = ""
+    base_txt = base_path.read_text(encoding="utf-8", errors="ignore") if base_path else ""
+    blocks, info = build_blocks(pricer, profile, char_level, opts, base_txt)
     if base_path:
-        base_txt = base_path.read_text(encoding="utf-8", errors="ignore")
         try:
             (CACHE / "filtro_base.json").write_text(json.dumps({"base": base_path.name}), encoding="utf-8")
         except Exception:

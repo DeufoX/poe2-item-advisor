@@ -70,8 +70,9 @@ class FilterTab:
         legend.pack(fill="x", pady=(4, 0))
         tk.Label(legend, text="Como fica no chão", bg=CARD, fg=GOLD, font=("Georgia", 10, "bold")).pack(anchor="w")
         for bg, fg, txt in (("#c81414", "#ffffff", "Fundo vermelho + estrela vermelha no mapa: vale 1 Divine ou mais"),
-                            ("#f0a028", "#1e1400", "Fundo laranja + estrela laranja: vale 10 ex ou mais"),
-                            ("#281e0f", "#ffe18c", "Borda dourada + círculo amarelo: vale o mínimo escolhido acima"),
+                            ("#d70096", "#ffffff", "Fundo rosa + estrela rosa: vale 10 ex ou mais"),
+                            ("#8c0096", "#ffe1ff", "Fundo roxo + círculo roxo: vale o mínimo escolhido acima (ou 10+ de uma barata)"),
+                            ("#5a0064", "#ffbeff", "Fundo roxo escuro, sem som: currency, runa, idol ou essência barata"),
                             ("#0a282d", "#96ffff", "Borda ciano + losango ciano: base de craft de topo (branca/mágica)"),
                             ("#14280f", "#d9ccb4", "Borda verde + triângulo verde: base rara que a sua build usa"),
                             ("#14280f", "#af6025", "Borda verde + estrela verde: único que a sua build usa")):
