@@ -13,6 +13,7 @@ from urllib.parse import quote
 
 import requests
 
+from build_loader import same_defence
 from modtext import normalize, strip_tags, base_key
 
 TRADE = "https://www.pathofexile.com/api/trade2"
@@ -25,6 +26,18 @@ NINJA_TYPES = ["Currency", "Fragments", "Runes", "Essences", "Ritual", "Breach",
 
 from paths import CACHE as CACHE_DIR
 CACHE_DIR.mkdir(exist_ok=True)
+
+
+DEF_CATEGORIES = ("armour.helmet", "armour.chest", "armour.gloves", "armour.boots", "armour.shield")
+# mods que, numa armadura, são da própria peça (nas armas são todos os que existem nas duas versões)
+_LOCAL_ARMOUR = ("# to armour", "# to evasion", "# to maximum energy shield", "#% increased armour",
+                 "#% increased evasion", "#% increased energy shield", "#% increased block chance")
+
+
+def _local(category):
+    """"weapon" / "armour" / "": em que tipo de peça os mods são procurados."""
+    c = category or ""
+    return "weapon" if c.startswith("weapon") else "armour" if c in DEF_CATEGORIES else ""
 
 
 class PriceError(Exception):
@@ -420,6 +433,10 @@ class Pricer:
     # -------- mapeamento mod -> id de estatística do trade
     def stat_id(self, key, prefer_local=False, kind="explicit"):
         cands = self.stat_index.get(key) or []
+        if prefer_local and not key.endswith("(local)") and (
+                prefer_local == "weapon" or key.startswith(_LOCAL_ARMOUR)):
+            # mod da própria peça: o site tem outro código para ele, e o global não existe nela (a busca viria vazia)
+            cands = (self.stat_index.get(key + " (local)") or []) + cands
         if not cands and not key.endswith("(local)"):
             cands = self.stat_index.get(key + " (local)") or []
         want = {"explicit": "explicit", "implicit": "implicit", "rune": "augment",
@@ -448,11 +465,36 @@ class Pricer:
             filters.append(f)
         return filters
 
+    def _add_same_defence(self, filters, mods, category, defences, ratio):
+        """Junta à lista os mods de defesa equivalentes das bases puras e mistas que você marcou."""
+        if category not in DEF_CATEGORIES or not defences:
+            return
+        have = {f["id"] for f in filters}
+        for m in mods:
+            for k in same_defence(m.key, defences):
+                for f in self._stat_filters([type("M", (), {"key": k, "value": m.value, "kind": m.kind})()],
+                                            _local(category), ratio):
+                    if f["id"] not in have:
+                        have.add(f["id"])
+                        filters.append(f)
+
+    @staticmethod
+    def _only_defences(q, category, defences):
+        """Deixa de fora as bases com defesa que você não marcou. Com dois tipos marcados vêm as três:
+        só de um, só do outro e as mistas dos dois."""
+        if category not in DEF_CATEGORIES or not defences:
+            return
+        codes = {"armour": "ar", "evasion": "ev", "energy shield": "es"}
+        f = {c: {"max": 0} for d, c in codes.items() if d not in defences}
+        if len(defences) == 1:
+            f[codes[next(iter(defences))]] = {"min": 1}
+        if f:
+            q["filters"]["equipment_filters"] = {"filters": f}
+
     def price_rare(self, item, max_mods=6):
         """Procura raros parecidos: mesma categoria, ilvl parecido e a maioria dos mesmos mods."""
         mods = [m for m in item.mods if m.kind in ("explicit", "fractured", "desecrated")]
-        prefer_local = (item.category or "").startswith(("weapon", "armour"))
-        filters = self._stat_filters(mods[:max_mods], prefer_local)
+        filters = self._stat_filters(mods[:max_mods], _local(item.category))
         if not filters:
             raise PriceError("Não consegui mapear os mods deste item para o trade")
         base_q = {"status": {"option": self.status},
@@ -481,20 +523,20 @@ class Pricer:
         note = f"{item.base} {item.rarity.lower()} com ilvl ≥ {misc.get('ilvl', {}).get('min', '?')}"
         mods = [m for m, _ in good_mods]
         if mods:
-            prefer_local = (item.category or "").startswith(("weapon", "armour"))
-            filters = self._stat_filters(mods, prefer_local)
+            filters = self._stat_filters(mods, _local(item.category))
             if filters:
                 q["stats"] = [{"type": "and", "filters": filters}]
                 note += f" e os mesmos {len(filters)} mod(s) procurados"
         return self._price_from_search({"query": q, "sort": {"price": "asc"}}, note)
 
-    def search_for_build_item(self, build_item, category):
+    def search_for_build_item(self, build_item, category, defences=None):
         """Cria a busca no trade para o item que a build pede (para a lista de compras)."""
         if build_item.unique:
             return self.price_unique(build_item.unique)
         mods = [type("M", (), {"key": m.key, "value": m.value, "kind": "explicit"})() for m in build_item.mods]
-        prefer_local = (category or "").startswith(("weapon", "armour"))
-        filters = self._stat_filters(mods, prefer_local, ratio=0.7)
+        filters = self._stat_filters(mods, _local(category), ratio=0.7)
+        n_build = len(filters)
+        self._add_same_defence(filters, mods, category, defences, 0.7)
         q = {"status": {"option": self.status},
              "filters": {"type_filters": {"filters": {"rarity": {"option": "nonunique"}}}}}
         if category:
@@ -502,10 +544,11 @@ class Pricer:
         if category == "jewel" and build_item.base:
             q["type"] = build_item.base
         if filters:
-            need = max(1, math.ceil(len(filters) * 0.6))
+            need = max(1, math.ceil(n_build * 0.6))
             q["stats"] = [{"type": "count", "value": {"min": need}, "filters": filters}]
+        self._only_defences(q, category, defences)
         return self._price_from_search({"query": q, "sort": {"price": "asc"}},
-                                       f"itens com pelo menos {math.ceil(len(filters) * 0.6)} dos mods da build")
+                                       f"itens com pelo menos {math.ceil(n_build * 0.6)} dos mods da build")
 
     # ------------------------------------------------------------ scan do mercado
     def scan_slot(self, build_item, category, max_price_ex=None, char_level=None, limit=20, price_currency=None,
@@ -531,9 +574,9 @@ class Pricer:
                 # resistência que já está no teto não entra na busca
                 mods = [m for m in mods if not (gearmod.mod_elements(m.key) and
                                                 all(resist_needs.get(e, 1) < 1 for e in gearmod.mod_elements(m.key)))]
-            prefer_local = (category or "").startswith(("weapon", "armour"))
-            filters = self._stat_filters(mods, prefer_local, ratio=0.6)
+            filters = self._stat_filters(mods, _local(category), ratio=0.6)
             n_build = len(filters)
+            self._add_same_defence(filters, mods, category, defences, 0.6)
             # ...e a que falta vira filtro de "resistência total" (conta qualquer mod que dê aquele elemento).
             # Armas não têm resistência: nelas isso só atrapalharia a busca.
             if not (category or "").startswith(("weapon.", "jewel")):
@@ -579,11 +622,8 @@ class Pricer:
             lvl["min"] = int(min_level)      # único da build vale em qualquer nível
         if lvl:
             q["filters"]["req_filters"] = {"filters": {"lvl": lvl}}
-        # um tipo de defesa marcado: só bases que têm esse tipo (puras ou mistas)
-        if (not build_item.unique and defences and len(defences) == 1 and category in
-                ("armour.helmet", "armour.chest", "armour.gloves", "armour.boots", "armour.shield")):
-            code = {"armour": "ar", "evasion": "ev", "energy shield": "es"}[next(iter(defences))]
-            q["filters"]["equipment_filters"] = {"filters": {code: {"min": 1}}}
+        if not build_item.unique:
+            self._only_defences(q, category, defences)
         return self._scan_listings(q, {"price": "asc"}, limit)
 
     def scan_jewels(self, weights, max_price_ex=None, limit=20, price_currency=None, status=None):

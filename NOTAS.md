@@ -1,2 +1,5 @@
-- Avaliar craft: corrigido o caminho que sugeria duas essências no mesmo item. O jogo só aceita um mod "crafted" (de essência ou Alloy) por item; agora o programa escolhe em qual essência vale gastar essa vaga.
-- Os Omens of Crystallisation também entram na conta com as Alloys.
+- Avaliar craft: a conta não faz mais o mouse e o PC engasgarem. Ela roda num processo separado, com prioridade menor que a do jogo, e ficou mais rápida.
+- Avaliar craft: corrigido o "Calculando…" que nunca terminava ao copiar de novo um item da mesma base (por exemplo, depois de usar uma essência).
+- O botão do mouse que copia o item não usa mais um gancho do Windows, que atrasava cada movimento do mouse quando o programa estava ocupado.
+- Defesa: com Armadura + Evasão marcadas, o Scan e a aba Compras trazem peças só de armadura, só de evasão e as mistas das duas (vale para qualquer par). Peças com a defesa que você não marcou não ocupam mais lugar na lista, e a nota aceita o mod de defesa da base pura no lugar do da mista.
+- Corrigido: nas buscas do trade, mods da própria peça (armadura, evasão, escudo de energia, precisão e velocidade de ataque da arma) usavam o código errado do site e nunca eram encontrados. Scan e preços ficam mais certos.

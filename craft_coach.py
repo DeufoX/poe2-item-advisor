@@ -86,6 +86,7 @@ _NO_QUALITY = ("Rings", "Amulets", "Belts")
 _STATS = ("dps", "life", "es", "ehp", "fire", "cold", "lightning", "chaos", "mana", "spirit")
 _RANGE = re.compile(r"\((-?[\d.]+)-(-?[\d.]+)\)")
 _ELE = ("fire", "cold", "lightning")
+_RES, _POOL = ("fire", "cold", "lightning", "chaos"), ("life", "es")
 _ADDS = re.compile(r"^adds ([\d.]+) to ([\d.]+) (physical|fire|cold|lightning) damage$", re.I)
 _PINC = re.compile(r"^([\d.]+)% increased physical damage$", re.I)
 
@@ -212,7 +213,7 @@ class Model:
         self.cls = item.item_class
         self.implicits = [m.text for m in item.mods if m.kind == "implicit"]
         self.empty = self.ask([])
-        self.cur = self._base
+        self.cur, self.fast = self._base, (None,)
         self.essences = self._essences()
         self._measure()
         ctx = [Affix("prefix", "ctx", self.ctx)] if self.ctx else []
@@ -361,8 +362,46 @@ class Model:
         return a.eff
 
     def gain(self, affs):
-        s = {"base": self.cur, "stats": self.stats(affs)}
-        return pob_calc.gain({"base": self.cur}, s)
+        """pob_calc.gain(base = o que você usa) feito direto aqui: é chamado centenas de milhares de vezes."""
+        w = pob_calc._WEIGHTS.get(pob_calc.FOCUS) or pob_calc._WEIGHTS["equilibrado"]
+        if self.fast[0] is not w:
+            b, e = self.cur, self.empty
+            self.fast = (w, b["dps"], b["life"] + b["es"], e["life"] + e["es"], b["ehp"], e["ehp"],
+                         sum((d if d >= 0 else 0) * w[2][0] + (d if d < 0 else 0) * w[2][1]
+                             for d in (e[k] - b[k] for k in _RES)), e["dps"] - self.pbase)
+        _w, dps0, pool0, pool, ehp0, ehp, res, fixed = self.fast
+        inc = flat = ele = 0.0
+        mult, more = 1.0, None
+        for a in affs:
+            i, f, e, m, add = a.eff or self.effect(a)
+            inc += i
+            flat += f
+            ele += e
+            mult *= m
+            for k, v in add:
+                if k in _POOL:
+                    pool += v
+                elif k == "ehp":
+                    ehp += v
+                elif k in _RES:
+                    more = more or {}
+                    more[k] = more.get(k, 0.0) + v
+        out = 0.0
+        if dps0:
+            d = (max(0.0, fixed + (self.pbase + self.pflat * flat) * (1 + inc) + ele) * mult / dps0 - 1) * 100
+            out += d * w[0][d < 0]
+        if pool0:
+            d = (pool / pool0 - 1) * 100
+            out += d * w[1][d < 0]
+        if ehp0:
+            d = (ehp / ehp0 - 1) * 100
+            out += d * w[3][d < 0]
+        if more:
+            res = 0.0
+            for k in _RES:
+                d = self.empty[k] + more.get(k, 0.0) - self.cur[k]
+                res += d * w[2][d < 0]
+        return out + res
 
     def value(self, key, have=()):
         """(ganho, texto) da família no melhor tier do ilvl, em cima do que o item já tem."""
@@ -380,8 +419,11 @@ class State:
     affs: list
 
     def free(self, side):
-        cap = {"Normal": 1, "Magic": 1, "Rare": 3}[self.rarity]
-        return max(0, cap - sum(1 for a in self.affs if a.side == side))
+        n = 3 if self.rarity == "Rare" else 1
+        for a in self.affs:
+            if a.side == side:
+                n -= 1
+        return n if n > 0 else 0
 
     @property
     def open(self):
@@ -466,7 +508,7 @@ class Sim:
         self.m, self.rng = model, rng
         self.fams, self.abyss = list(model.fam.values()), list(model.abyss.values())
         self.moves = _moves(slot, model.ilvl)
-        self.made, self.cost = {}, {}
+        self.made, self.cost, self.pools, self.lords = {}, {}, {}, {}
         up, perfect = [], []
         for name, kind, f, texts in model.essences:
             g = model.gain([Affix("prefix", "ctx", model.ctx), Affix(f.side, f.group, roll(texts))])
@@ -491,20 +533,27 @@ class Sim:
 
     # ---- sorteios
     def pool(self, st, side="", fams=None):
-        have = {a.group for a in st.affs}
-        ok = [s for s in ("prefix", "suffix") if side in ("", None, s) and st.free(s) > 0]
-        return [f for f in (self.fams if fams is None else fams) if f.side in ok and f.group not in have]
+        ok = tuple(s for s in ("prefix", "suffix") if (not side or side == s) and st.free(s) > 0)
+        src = self.fams if fams is None else fams
+        key = (id(src), ok, frozenset(a.group for a in st.affs))
+        got = self.pools.get(key)
+        if got is None:                    # a lista de origem fica guardada junto: o id dela não pode ser reusado
+            got = self.pools[key] = (src, [f for f in src if f.side in ok and f.group not in key[2]])
+        return got[1]
 
     def draw(self, st, min_level, side="", fams=None):
         pool = self.pool(st, side, fams)
         if not pool:
             return None
-        f = self.rng.choice(pool)
+        rnd = self.rng.random              # int(random * n): bem mais rápido que choice()
+        f = pool[int(rnd() * len(pool))]
         k = (f.side, f.group, min_level)
         if k not in self.made:             # os mods são criados uma vez (5 valores por tier) e reaproveitados
             self.made[k] = [[Affix(f.side, f.group, roll(texts, v), level=lv) for v in _VALUES]
                             for lv, texts in f.allowed(min_level)]
-        return self.rng.choice(self.rng.choice(self.made[k]))
+        tiers = self.made[k]
+        vals = tiers[int(rnd() * len(tiers))]
+        return vals[int(rnd() * len(vals))]
 
     def essence_mod(self, name):
         if name not in self.made:
@@ -556,7 +605,9 @@ class Sim:
         """3 opções no Well of Souls, fica a melhor: uma exclusiva do abismo (foi assim nas revelações vistas) e as
         outras comuns. echoes: se nenhuma for boa, troca as 3 uma vez. Nome do lorde: a do abismo é dele."""
         now = self.m.gain(st.affs)
-        lord = [f for f in self.abyss if f.lord == how] or self.abyss
+        if how not in self.lords:
+            self.lords[how] = [f for f in self.abyss if f.lord == how] or self.abyss
+        lord = self.lords[how]
         for again in (how == "echoes", False):
             opts = [self.draw(st, min_level, side, lord if i == 0 and self.pool(st, side, lord) else None)
                     for i in range(OPTIONS)]
@@ -711,9 +762,9 @@ class Sim:
 
         def score(p, n=140):
             check()
-            if p not in seen:
-                seen[p] = self.run(st, p, n)
-            return seen[p]
+            if (p, n) not in seen:
+                seen[p, n] = self.run(st, p, n)
+            return seen[p, n]
         stages = [("rare", mv["rare"])] if st.rarity != "Rare" else []
         stages += [("bone", [None] + mv["bone"]), ("exalt", mv["exalt"]), ("exalt_n", [0, 1, 2, 3, 6]),
                    ("fix", [None] + mv["fix"])]
@@ -740,8 +791,7 @@ class Sim:
             seed = _rank([score(_with(plan, "fix", m)) for m in late])[0].plan
             keep = {"rare": [m for m in mv["rare"] if m.kind == "regal"], "fix": late}
             found += climb(seed, [(a, keep.get(a, o)) for a, o in stages])
-        final = [self.run(st, p, SAMPLES) for p in dict.fromkeys(r.plan for r in found)]
-        return _rank(final)
+        return _rank([score(p, SAMPLES) for p in dict.fromkeys(r.plan for r in found)])
 
     def first(self, st, plan):
         """O que usar agora neste item, seguindo o plano."""
@@ -895,6 +945,7 @@ def advise(item, profile, gear, calc, check=lambda: None):
             if len(_cache) > 40:
                 _cache.clear()
             _cache[key] = Model(item, cur, pos, calc, sk["index"] if sk else None, check)
+        _cache[key].calc, _cache[key].check = calc, check       # medições guardadas, mas o "ainda é esse item?" é o de agora
         models.append((_cache[key], cur, key))
     m, cur, key = max(models, key=lambda x: x[0].gain([Affix("prefix", "ctx", x[0].ctx)]))
     place = evaluator.POB_SLOT_PT.get(m.pos, m.pos)

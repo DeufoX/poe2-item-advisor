@@ -2,7 +2,7 @@
 import re
 from dataclasses import dataclass, field
 
-from build_loader import BuildProfile, SLOT_PT, defence_types, def_names
+from build_loader import BuildProfile, SLOT_PT, defence_types, def_names, same_defence
 from item_parser import Item, weapon_family
 from modtext import base_key, is_resist, friendly
 import weapon_roles
@@ -325,11 +325,19 @@ def _evaluate_core(item: Item, profile, gear, replaced, wanted_bi=None) -> Evalu
     # as listas do Mobalytics costumam ter 6+ mods "ideais" que nenhum drop terá todos.
     max_points = 3.0 * min(len(want_slot), 4) + 1.0
     # 1) mods que a build quer NESTE slot
+    covered = set()                # mods do guia atendidos por um equivalente
+    twins = set()                  # mods de defesa que valem pelo do guia (base pura no lugar da mista, ou o contrário)
     for k, bm in want_slot.items():
         weight = 3.0
         im = item_keys.get(k)
         if not im:
-            continue
+            same = next((x for x in same_defence(k, getattr(profile, "defences", ()))
+                         if x in item_keys and x not in want_slot and x not in twins), None)
+            if not same:
+                continue
+            twins.add(same)
+            covered.add(k)
+            im = item_keys[same]
         f, note = res_factor(k)
         if bm.value and im.value:
             ratio = abs(im.value) / abs(bm.value)
@@ -344,7 +352,7 @@ def _evaluate_core(item: Item, profile, gear, replaced, wanted_bi=None) -> Evalu
 
     # 2) mods que a build usa em OUTROS slots ou que são sempre úteis
     for k, im in item_keys.items():
-        if k in want_slot or im.kind not in ("explicit", "implicit", "rune", "fractured", "desecrated"):
+        if k in want_slot or k in twins or im.kind not in ("explicit", "implicit", "rune", "fractured", "desecrated"):
             continue
         w = profile.wanted.get(k)
         f, note = res_factor(k)
@@ -427,7 +435,7 @@ def _evaluate_core(item: Item, profile, gear, replaced, wanted_bi=None) -> Evalu
             ev.reasons.append(("-", f"Trocando, você perde {lost:.0f}% de {gearmod.PT[e]} "
                                     f"(ficaria em {new_total:.0f}%, abaixo de {gear.targets[e]}%)."))
     # missing mods do slot (os mais importantes)
-    missing = [bm.text for k, bm in want_slot.items() if k not in item_keys]
+    missing = [bm.text for k, bm in want_slot.items() if k not in item_keys and k not in covered]
     if missing:
         ev.reasons.append(("i", "Faltam (pela build): " + "; ".join(missing[:4]) + ("…" if len(missing) > 4 else "")))
 

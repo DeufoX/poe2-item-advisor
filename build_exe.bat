@@ -5,6 +5,5 @@ cd /d "%~dp0"
   --icon "%~dp0assets\icone.ico" ^
   --add-data "%~dp0assets\icone.ico;assets" --add-data "%~dp0assets\icone.png;assets" ^
   --add-data "%~dp0pob_engine\_SimpleGraphic.def.lua;pob_engine" ^
-  --hidden-import pynput.keyboard._win32 --hidden-import pynput.mouse._win32 ^
   --collect-submodules winrt --collect-submodules pob_engine ^
   --distpath "%~1" --workpath "%~2" --specpath "%~2" "%~dp0main.py"

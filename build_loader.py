@@ -25,6 +25,21 @@ def defence_types(text: str) -> set:
     return {d for d in DEF_TYPES if d in t}
 
 
+# o mesmo mod de defesa em bases puras e mistas: o jogo escreve um texto para cada tipo de base
+_SAME_DEF = (("#% increased armour", "#% increased evasion rating", "#% increased energy shield",
+              "#% increased armour and evasion", "#% increased armour and energy shield",
+              "#% increased evasion and energy shield", "#% increased armour, evasion and energy shield"),
+             ("# to armour", "# to evasion rating"))
+
+
+def same_defence(key: str, defences) -> list:
+    """Mods equivalentes a este nas outras bases que você marcou: com Armadura + Evasão, "armour and evasion"
+    também vale como "armour" (base só de armadura) ou "evasion rating" (base só de evasão)."""
+    key = key.replace(" (local)", "")
+    group = next((g for g in _SAME_DEF if key in g), ())
+    return [k for k in group if k != key and defence_types(k) <= set(defences or ())]
+
+
 def def_names(types) -> str:
     return " + ".join(DEF_PT[d] for d in DEF_TYPES if d in types)
 

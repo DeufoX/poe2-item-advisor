@@ -35,8 +35,8 @@ O programa lê os arquivos .build do planejador de builds do próprio jogo, nest
 • Nomes: o programa mostra o NOME DO ARQUIVO. Para deixar mais fácil de ler, renomeie os arquivos no formato
   "Etapa - Nome da build" (ex.: "Endgame - Shield Wall") e clique em "Recarregar". Arquivos da mesma build
   (mesmo link do guia) ficam juntos, mesmo com nomes diferentes.
-• Defesa: marque lá em cima o tipo de defesa que a build usa — Armadura, Evasão, Escudo de energia, ou dois
-  deles para bases mistas (ex.: Armadura + Evasão). O programa só recomenda e procura bases com o que você
+• Defesa: marque lá em cima o tipo de defesa que a build usa — Armadura, Evasão, Escudo de energia, ou mais de um.
+  Com Armadura + Evasão vêm peças só de armadura, só de evasão e as mistas das duas. O programa só recomenda e procura bases com o que você
   marcou; base mista com só um tipo marcado conta pela metade. A escolha fica guardada para cada build.
 
 3) PATH OF BUILDING (PoE2) — para o programa conhecer o SEU personagem

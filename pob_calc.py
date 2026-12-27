@@ -46,7 +46,7 @@ class PobCalc:
         self.proc = subprocess.Popen(cmd,
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self._errlog,
                                      text=True, encoding="utf-8", errors="replace", cwd=str(POB_DIR),
-                                     creationflags=0x08000000)       # CREATE_NO_WINDOW
+                                     creationflags=0x08004000)       # sem janela, prioridade abaixo do normal
         first = self._read()
         if not first.get("ok"):
             raise RuntimeError(first.get("error", "o cálculo do PoB não iniciou"))

@@ -25,6 +25,7 @@ import pob_reader
 import pob_auto
 import client_log
 import craft_coach
+import craft_proc
 import weapon_dps
 import weapon_roles
 import jewels
@@ -51,10 +52,6 @@ try:
         ground_reader = None
 except Exception:  # pragma: no cover
     ground_reader = None
-try:
-    from pynput import mouse as pmouse  # botão lateral do mouse
-except Exception:  # pragma: no cover
-    pmouse = None
 
 from paths import DATA as HERE, RES, FROZEN
 CONFIG_PATH = HERE / "config.json"
@@ -326,7 +323,7 @@ class Overlay:
             box = tk.Frame(body, bg=CARD, padx=8, pady=6, highlightthickness=1,
                            highlightbackground=col[adv.level] if adv else BRONZE)
             box.pack(anchor="w", fill="x")
-            tk.Label(box, text=f"⚒ {adv.title}" if adv else "⚒ Calculando o craft no Path of Building…", bg=CARD,
+            tk.Label(box, text=f"⚒ {adv.title}" if adv else "⚒ Calculando o craft (na primeira vez de cada base leva uns 10 s)…", bg=CARD,
                      fg=col[adv.level] if adv else MUTED, font=("Segoe UI", 10, "bold"), wraplength=440,
                      justify="left").pack(anchor="w")
             for lv, text in (adv.lines if adv else []):
@@ -442,6 +439,7 @@ class App:
         self._upd_busy = False
         self._swap_last = (None, None)
         self._coach = (None, None)
+        self.craft = craft_proc.CraftProc()
         if FROZEN:
             threading.Thread(target=updater.cleanup, daemon=True).start()
             if self.cfg.get("check_updates", True):
@@ -461,10 +459,12 @@ class App:
             self.root.state("zoomed")
 
     def _on_close(self):
-        try:
-            self.calc.stop()
-        except Exception:
-            pass
+        self._closing = True
+        for part in (self.craft, self.calc):
+            try:
+                part.stop()
+            except Exception:
+                pass
         try:
             state = self.root.state()
             if state != "iconic":                  # minimizada: vale o que já estava guardado
@@ -960,7 +960,7 @@ class App:
                         "Escolha acima a build e a etapa (Act 1…Endgame). Com \"Seguir o jogo\" marcado, "
                         "o nível, o ato e a etapa da campanha mudam sozinhos.\n"
                         "Em \"Defesa\" marque Armadura, Evasão e/ou Escudo de energia: só bases com o que você "
-                        "marcou são recomendadas (marque dois para bases mistas).\n\n")
+                        "marcou são recomendadas (marcando dois vêm as só de um, as só do outro e as mistas).\n\n")
         t.insert("end", "O que tem em cada aba\n", "h")
         for name, desc in self.TAB_SUMMARY:
             t.insert("end", f"•  {name}: ", "v")
@@ -1392,7 +1392,8 @@ class App:
                 bi = row["bi"]
                 self.q.put(("tree", iid, "buscando…", ""))
                 try:
-                    res = self.pricer.search_for_build_item(bi, self._category_for(bi))
+                    res = self.pricer.search_for_build_item(bi, self._category_for(bi),
+                                                            self.profile.defences if self.profile else None)
                     if res.exalted is not None:
                         txt = f"{self.pricer.fmt(res.exalted)} ({res.count})"
                     else:
@@ -1495,6 +1496,8 @@ class App:
         if err or not info:
             self.calc_lbl.configure(text=f"(cálculo do PoB indisponível: {err})")
             return
+        if self.cfg.get("overlay_craft"):
+            threading.Thread(target=self.craft.warm, daemon=True).start()
         socks = info.get("jewel_sockets")
         self.jewel_sockets = jewels.label_sockets(socks) if socks is not None else None
         self.jewel_table = info.get("jewel_table")
@@ -2478,17 +2481,22 @@ class App:
         self._register_mouse()
 
     def _register_mouse(self):
-        if pmouse is None:
-            self.set_status("Biblioteca 'pynput' ausente: rode o iniciar.bat de novo.")
-            return
-        if getattr(self, "_mouse_listener", None) is None:
-            def on_click(_x, _y, button, pressed):
-                want = {"x": "x1", "x2": "x2", "middle": "middle"}.get(self.cfg.get("mouse_button", ""))
-                if pressed and want and button.name == want:
-                    threading.Thread(target=self._on_hotkey, daemon=True).start()
-            self._mouse_listener = pmouse.Listener(on_click=on_click)
-            self._mouse_listener.daemon = True
-            self._mouse_listener.start()
+        """Olha o botão escolhido 100 vezes por segundo. (Um gancho do Windows faria cada movimento do mouse
+        esperar por este programa: bastava ele estar ocupado para o mouse engasgar.)"""
+        if getattr(self, "_mouse_thread", None) is None:
+            state = ctypes.windll.user32.GetAsyncKeyState
+
+            def watch():
+                was = None                         # (botão, estava apertado)
+                while not getattr(self, "_closing", False):
+                    vk = {"middle": 0x04, "x": 0x05, "x2": 0x06}.get(self.cfg.get("mouse_button", ""))
+                    down = bool(vk and state(vk) & 0x8000)
+                    if down and was == (vk, False):
+                        threading.Thread(target=self._on_hotkey, daemon=True).start()
+                    was = (vk, down)
+                    time.sleep(0.01)
+            self._mouse_thread = threading.Thread(target=watch, daemon=True)
+            self._mouse_thread.start()
 
     def _on_mouse_choice(self):
         self.cfg["mouse_button"] = dict(MOUSE_CHOICES).get(self.mouse_cb.get(), "x2")
@@ -2600,7 +2608,7 @@ class App:
 
         def work():
             try:
-                adv = craft_coach.advise(item, profile, gear, self.calc, check)
+                adv = self.craft.advise(item, profile, gear, self.calc, check)
             except craft_coach.Stale:
                 return
             except Exception as e:
@@ -2876,6 +2884,16 @@ if __name__ == "__main__":
                 (HERE / "cache").mkdir(exist_ok=True)
                 with open(HERE / "cache" / "erros.txt", "a", encoding="utf-8") as f:
                     f.write("\n[cálculo do PoB]\n" + traceback.format_exc())
+            except Exception:
+                pass
+        os._exit(0)
+    if len(sys.argv) > 1 and sys.argv[1] == "--craft-worker":   # .exe rodando como processo do avaliador de craft
+        try:
+            craft_proc.main()
+        except BaseException:
+            try:
+                with open(HERE / "cache" / "erros.txt", "a", encoding="utf-8") as f:
+                    f.write("\n[avaliador de craft]\n" + traceback.format_exc())
             except Exception:
                 pass
         os._exit(0)
