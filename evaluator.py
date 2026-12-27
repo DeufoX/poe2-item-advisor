@@ -123,6 +123,13 @@ def charm_slots(item):
 def evaluate(item: Item, profile: BuildProfile | None, gear=None, compare=True, target=None) -> Evaluation:
     """_evaluate + a regra dos cintos: com menos de 2 espaços de charm não serve (o PoB não conta isso)."""
     ev = _evaluate(item, profile, gear, compare, target)
+    # base branca/mágica que o guia pede: é para craftar, não para o Salvage
+    ev.build_base = (profile is not None and item.rarity in ("Normal", "Magic") and not item.corrupted
+                     and (item.item_level or 0) >= 65
+                     and any(bi.base == item.base and not bi.unique for bi in profile.stage.items))
+    if ev.build_base:
+        ev.reasons = [("+", f"   Base {item.base}: é a que o guia pede.") if "base fraca para craft" in r[1] else r
+                      for r in ev.reasons]
     if item.slot == "Belt" and profile is not None and not item.unidentified and item.rarity != "Unique":
         n = charm_slots(item)
         if n is not None and n < MIN_CHARM_SLOTS:
@@ -474,6 +481,10 @@ def decide(ev: Evaluation, value_ex: float | None, cfg: dict, pricer=None):
         return ev
 
     c = getattr(ev, "craft", None)
+    if getattr(ev, "build_base", False):
+        ev.verdicts.append((CRAFT, "#e79a4a"))
+        ev.reasons.append(("i", "É a base que a sua build pede: clique em ⚒ Avaliar craft antes de se desfazer dela."))
+        return ev
     if c is not None and c.score >= 55:
         ev.verdicts.append((CRAFT, "#e79a4a"))
         ev.reasons.append(("i", "Boa base: guarde para craftar ou anuncie como base (veja o preço de bases "

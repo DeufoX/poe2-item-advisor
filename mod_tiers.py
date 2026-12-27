@@ -46,7 +46,7 @@ def mods():
                 continue
             texts = re.findall(r'"([^"]*)"', m.group(4))
             lines = [_avg_text(t) for t in texts]
-            data.append({"id": m.group(1), "type": m.group(2).lower(), "affix": m.group(3),
+            data.append({"id": m.group(1), "type": m.group(2).lower(), "affix": m.group(3), "texts": texts,
                          "keys": [k for k, _, _ in lines], "ranges": [(lo, hi) for _, lo, hi in lines],
                          "level": int(m.group(5)), "group": m.group(6),
                          "wk": re.findall(r'"([^"]+)"', m.group(7)),

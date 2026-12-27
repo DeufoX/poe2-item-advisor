@@ -63,6 +63,10 @@ sozinho — não mexa no mouse uns segundos). O scan do mercado faz isso antes d
 • Arma ou anel: o quadro "⇄" diz se ele substitui o que você usa em cada mão/dedo (com o personagem no PoB). Se a
   arma só perde por falta de acabamento, mostra também a conta com 20% de qualidade e a runa da arma que sai.
   "VOCÊ JÁ USA" = o item está equipado (pelo último personagem salvo no PoB); o programa não manda vender.
+• Craft: o botão "⚒ Avaliar craft" da janelinha diz qual currency usar agora, a chance de o item ganhar do seu, o
+  custo até o fim, por quais mods torcer e se outra base rende mais. Usou a currency? Copie o item de novo: ele
+  responde "Vale tentar" ou "Pare aqui". Fica ligado até você clicar em "Ver avaliação". Precisa do personagem no PoB.
+  As chances são estimativas: o jogo não publica o peso dos mods. Omens e Well of Souls entram na conta do custo.
 • Cinto: precisa ter 2 ou mais espaços de charm; com 1 o programa não recomenda, e o scan nem traz.
 • Joia: o programa testa a joia em cada espaço que você tem (árvore e itens), diz em qual colocar e o que muda.
   Precisa do personagem no PoB; joia nova encaixada só conta depois de atualizar o PoB.

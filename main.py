@@ -24,6 +24,7 @@ import gear as gearmod
 import pob_reader
 import pob_auto
 import client_log
+import craft_coach
 import weapon_dps
 import weapon_roles
 import jewels
@@ -224,6 +225,13 @@ class Overlay:
             cfg["overlay_pos"] = [self.win.winfo_x(), self.win.winfo_y()]
         self.pin_btn.configure(text="📌 Fixada" if cfg["overlay_pinned"] else "📌 Fixar aqui")
 
+    def _craft_toggle(self):
+        """Liga/desliga o avaliador de craft; ligado, vale também para os próximos itens copiados."""
+        self.app.cfg["overlay_craft"] = not self.app.cfg.get("overlay_craft")
+        save_config(self.app.cfg)
+        if self.last:
+            self.show(*self.last, keep_pos=True)
+
     def _drag_start(self, e):
         self._drag = (e.x_root - self.win.winfo_x(), e.y_root - self.win.winfo_y())
 
@@ -295,8 +303,9 @@ class Overlay:
                 tk.Label(body, text=f"Modelo do guia: {ev.compare_to}", bg=BG, fg=MUTED,
                          font=("Segoe UI", 8)).pack(anchor="w")
 
+        coach_on = craft_coach.allowed_item(it) and self.app.cfg.get("overlay_craft")
         sw = getattr(ev, "swap", None)
-        if sw is not None:                 # substitui alguma das armas/anéis que você usa?
+        if sw is not None and not coach_on:                 # substitui alguma das armas/anéis que você usa?
             col = {"good": theme.GOOD, "mid": GOLD, "bad": theme.BAD, "info": MUTED}
             box = tk.Frame(body, bg=CARD, padx=8, pady=5, highlightthickness=1, highlightbackground=col[sw.level])
             box.pack(anchor="w", fill="x", pady=(6, 2))
@@ -310,7 +319,19 @@ class Overlay:
                                   font=("Segoe UI", 10, "bold"), wraplength=440, justify="left")
         self.price_lbl.pack(anchor="w", pady=(6, 4))
 
-        if ev.reasons:
+        if coach_on:                       # avaliador de craft no lugar dos motivos (que seguem na aba Como usar)
+            adv = self.app.coach(ev)
+            col = {"good": theme.GOOD, "mid": GOLD, "bad": theme.BAD, "info": MUTED}
+            box = tk.Frame(body, bg=CARD, padx=8, pady=6, highlightthickness=1,
+                           highlightbackground=col[adv.level] if adv else BRONZE)
+            box.pack(anchor="w", fill="x")
+            tk.Label(box, text=f"⚒ {adv.title}" if adv else "⚒ Calculando o craft no Path of Building…", bg=CARD,
+                     fg=col[adv.level] if adv else MUTED, font=("Segoe UI", 10, "bold"), wraplength=440,
+                     justify="left").pack(anchor="w")
+            for lv, text in (adv.lines if adv else []):
+                tk.Label(box, text=text, bg=CARD, fg=col[lv], font=("Segoe UI", 9), wraplength=440,
+                         justify="left").pack(anchor="w")
+        elif ev.reasons:
             box = tk.Frame(body, bg=CARD, padx=8, pady=6, highlightthickness=1, highlightbackground="#3a2e20")
             box.pack(anchor="w", fill="x")
             reasons = [r for r in ev.reasons if sw is None or not r[1].startswith("Path of Building")]
@@ -323,12 +344,16 @@ class Overlay:
         btns.pack(anchor="w", pady=(8, 0))
         self.trade_btn = theme.button(btns, text="Abrir no trade", accent=True, state="disabled")
         self.trade_btn.pack(side="left")
+        if craft_coach.allowed_item(it):
+            theme.button(btns, text="Ver avaliação" if coach_on else "⚒ Avaliar craft",
+                         command=self._craft_toggle).pack(side="left", padx=(6, 0))
         theme.button(btns, text="Fechar", command=self.close).pack(side="left", padx=6)
         self.pin_btn = theme.button(btns, text="📌 Fixada" if self.app.cfg.get("overlay_pinned") else "📌 Fixar aqui",
                                     command=self._pin_toggle)
         self.pin_btn.pack(side="left")
-        tk.Label(btns, text=f"  {self.app.cfg.get('overlay_toggle_key', 'ctrl+alt+h').upper()}: esconder/mostrar",
-                 bg=BG, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        tk.Label(body, text=f"{self.app.cfg.get('overlay_toggle_key', 'ctrl+alt+h').upper()}: esconder/mostrar"
+                 + (" · usou uma currency? Copie o item de novo" if coach_on else ""),
+                 bg=BG, fg=MUTED, font=("Segoe UI", 8)).pack(anchor="w", pady=(4, 0))
         if price_url:
             self.set_url(price_url)
 
@@ -414,6 +439,7 @@ class App:
         self.root.after(4000, self._watch_pob)
         self._upd_busy = False
         self._swap_last = (None, None)
+        self._coach = (None, None)
         if FROZEN:
             threading.Thread(target=updater.cleanup, daemon=True).start()
             if self.cfg.get("check_updates", True):
@@ -2430,6 +2456,38 @@ class App:
         except Exception:
             traceback.print_exc()                  # sem a comparação por arma o resto continua valendo
         return ev
+
+    def coach(self, ev):
+        """Parecer do craft desse item; None enquanto calcula (a janelinha é redesenhada quando fica pronto)."""
+        key = (ev.item.raw, self.calc.loaded, id(self.profile), pob_calc.FOCUS)
+        if self._coach[0] == key:
+            return self._coach[1]
+        self._coach = (key, None)
+        item, profile, gear = ev.item, self.profile, self.gear
+
+        def check():
+            if self._coach[0] != key:              # já copiou outro item: larga esta conta
+                raise craft_coach.Stale
+
+        def work():
+            try:
+                adv = craft_coach.advise(item, profile, gear, self.calc, check)
+            except craft_coach.Stale:
+                return
+            except Exception as e:
+                traceback.print_exc()
+                adv = craft_coach.Advice("mid", f"Não consegui avaliar o craft: {e}")
+            self.q.put(("call", self._coach_ready, key, adv))
+        threading.Thread(target=work, daemon=True).start()
+        return None
+
+    def _coach_ready(self, key, adv):
+        if self._coach[0] != key:
+            return
+        self._coach = (key, adv)
+        o = self.overlay
+        if o.win is not None and o.last and o.last[0].item.raw == key[0] and self.cfg.get("overlay_craft"):
+            o.show(*o.last, keep_pos=True)
 
     def _evaluate_item(self, item):
         """Joia: testa em cada espaço que você tem, com os pesos do seu personagem."""

@@ -54,8 +54,10 @@ def all_bases():
                     continue
                 sub = re.search(r'\bsubType = "([^"]+)"', block)
                 req = re.search(r"req = \{[^}]*level = (\d+)", block)
+                imp = re.search(r'\bimplicit = "([^"]*)"', block)
                 data[name.group(1)] = {"type": typ.group(1), "sub": sub.group(1) if sub else "",
                                        "req": int(req.group(1)) if req else 0,
+                                       "imp": imp.group(1).replace("\\n", "\n") if imp else "",
                                        "hidden": "hidden = true" in block}
         if data:
             CACHE.parent.mkdir(exist_ok=True)
@@ -174,15 +176,16 @@ def potential(item):
                                    f"(a melhor: {best[0]})."))
 
     # mods e espaço livre
-    explicit = [m for m in item.mods if m.kind in ("explicit", "fractured", "desecrated", "crafted")]
+    import craft_coach
+    explicit = craft_coach.affixes(item)          # mod de duas linhas (físico + accuracy) conta como um
     c.good_mods = valuable_mods(item)
     maxm = {"Normal": 0, "Magic": 2, "Rare": 6}[item.rarity]
     c.open_slots = max(0, maxm - len(explicit))
     ng = len(c.good_mods)
     # prefixos/sufixos livres (a cópia avançada diz qual é qual)
     side = maxm // 2
-    np_ = sum(1 for m in explicit if m.affix == "prefix")
-    ns_ = sum(1 for m in explicit if m.affix == "suffix")
+    np_ = sum(1 for m in explicit if m.side == "prefix")
+    ns_ = sum(1 for m in explicit if m.side == "suffix")
     free_txt = ""
     if item.rarity != "Normal" and np_ + ns_ == len(explicit) and explicit:
         free_txt = f" ({max(0, side - np_)} prefixo(s) e {max(0, side - ns_)} sufixo(s) livres)"

@@ -114,6 +114,8 @@ e compacte. Cada cópia guarda config, cache e equipamento na própria pasta. O 
   filtro escolhido no jogo, lido de `poe2_production_Config.ini`, sem esconder currency) e
   `PoE2 Advisor - <Classe>.filter` (o mesmo, escondendo o equipamento fraco para a classe da build).
 - `client_log.py` / `tab_session.py`: lê `Client.txt` (áreas, mapas, mortes, nível) — ganho por hora e "Seguir o jogo".
+- `craft_coach.py`: avaliador de craft da janelinha. Mede cada família de mods no PoB e simula as currencies até o fim;
+  compara o custo por acerto de continuar com o de começar outra base branca. Todas as famílias têm a mesma chance.
 - `craft.finish_cost`: custo para completar o craft (moedas no preço do poe.ninja).
 
 ## Publicar uma versão nova

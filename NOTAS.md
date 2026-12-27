@@ -1,4 +1,4 @@
-- A janelinha diz se a arma ou o anel substitui algum dos que você usa, posição por posição.
-- Arma sem qualidade ou sem runa: mostra também quanto ela rende depois de pronta.
-- Item que você está usando aparece como "VOCÊ JÁ USA", em vez de "VENDER NO TRADE".
-- Cintos: o scan só busca os que têm 2 ou mais espaços de charm, e a janelinha avisa quando o cinto tem só 1.
+- Botão "⚒ Avaliar craft" na janelinha: diz qual currency usar agora, a chance de o item ganhar do seu, o custo e por quais mods torcer. Depois de cada currency, copie o item de novo e ele responde "Vale tentar" ou "Pare aqui".
+- O avaliador compara a base com as outras do mesmo tipo e mostra o que só rola com item level maior.
+- A base que a sua build pede aparece como "BASE DE CRAFT", e não mais como "SALVAGE".
+- As etapas "Swap" dos guias do Mobalytics aparecem na ordem certa.

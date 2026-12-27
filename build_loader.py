@@ -108,10 +108,14 @@ def _stage_order(stage_name: str) -> int:
         return int(m.group(1))
     if re.search(r"level|lvl", s):
         return 1          # Maxroll: "Level 1-22", "Leveling"
+    if "campaign" in s and "swap" in s:
+        return 7          # troca de skill no fim da campanha: depois dos atos
     if re.search(r"campaign|campanha", s):
         return 2          # Maxroll: "Shield Wall Campaign"
     if "early endgame" in s or "pre " in s:
         return 20
+    if "swap" in s:
+        return 22         # "Endgame Eviscerate Swap": antes do investimento médio
     if "mid" in s:
         return 25
     if "endgame" in s:
