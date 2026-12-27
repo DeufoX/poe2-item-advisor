@@ -153,21 +153,22 @@ FOCUS = "equilibrado"
 FOCUS_NAMES = {"equilibrado": "Equilibrado", "sobrevivencia": "Sobrevivência", "dano": "Dano"}
 _WEIGHTS = {
     #               dps          vida+escudo   resist.       EHP (vida, armadura, evasão, resist., bloqueio...)
-    "equilibrado":   ((1.0, 1.6), (0.5, 1.0), (0.3, 0.45), (0.0, 0.0)),
-    "sobrevivencia": ((0.35, 0.8), (0.3, 0.6), (0.4, 0.5), (1.0, 1.3)),
-    "dano":          ((1.0, 1.3), (0.25, 0.8), (0.15, 0.4), (0.0, 0.0)),
+    #                                                        velocidade de movimento
+    "equilibrado":   ((1.0, 1.6), (0.5, 1.0), (0.3, 0.45), (0.0, 0.0), (0.4, 0.7)),
+    "sobrevivencia": ((0.35, 0.8), (0.3, 0.6), (0.4, 0.5), (1.0, 1.3), (0.3, 0.6)),
+    "dano":          ((1.0, 1.3), (0.25, 0.8), (0.15, 0.4), (0.0, 0.0), (0.4, 0.7)),
 }
 
 
 def gain(res, slot, focus=None):
     """Um número só para comparar o item com o que você usa: % de DPS, % de vida/escudo e resistências
-    (só o que fica abaixo do teto conta); em "Sobrevivência" também o EHP do PoB.
+    (só o que fica abaixo do teto conta) e velocidade de movimento; em "Sobrevivência" também o EHP do PoB.
 
     Perder pesa mais que ganhar: cair 10% de DPS não se paga com +30% de uma resistência
     (antes a resistência compensava tudo e item que tira dano aparecia como bom)."""
     if not slot:
         return 0.0
-    w_dps, w_life, w_res, w_ehp = _WEIGHTS.get(focus or FOCUS, _WEIGHTS["equilibrado"])
+    w_dps, w_life, w_res, w_ehp, w_mov = _WEIGHTS.get(focus or FOCUS, _WEIGHTS["equilibrado"])
     b, n = slot.get("base") or res.get("base") or {}, slot["stats"]
 
     def pct(k):
@@ -185,7 +186,7 @@ def gain(res, slot, focus=None):
     for k in ("fire", "cold", "lightning", "chaos"):
         res_gain += weigh((n.get(k) or 0) - (b.get(k) or 0), w_res)
     ehp = weigh(pct("ehp"), w_ehp) if w_ehp != (0.0, 0.0) else 0.0
-    return dps + life + res_gain + ehp
+    return dps + life + res_gain + ehp + weigh(pct("movement"), w_mov)
 
 
 def best_slot(res):
@@ -203,7 +204,7 @@ def deltas(res, slot=None):
         return {}
     b, n = slot.get("base") or res.get("base") or {}, slot["stats"]
     out = {}
-    for k in ("dps", "life", "es", "ehp", "fire", "cold", "lightning", "chaos", "mana", "spirit",
+    for k in ("dps", "movement", "life", "es", "ehp", "fire", "cold", "lightning", "chaos", "mana", "spirit",
               "armour", "evasion"):
         bv, nv = b.get(k), n.get(k)
         if bv is None or nv is None:
@@ -222,6 +223,8 @@ def summary(res, slot=None):
     for k, (bv, nv, pct) in d.items():
         if k == "dps":
             parts.append(f"DPS {pct:+.0f}%" if pct is not None else f"DPS {nv - bv:+.0f}")
+        elif k == "movement":
+            parts.append(f"Movimento {pct if pct is not None else nv - bv:+.0f}%")
         elif k in ("fire", "cold", "lightning", "chaos"):
             parts.append(f"{STAT_PT[k]} {nv - bv:+.0f}%")
         elif k in ("life", "es", "mana", "spirit"):
@@ -230,7 +233,7 @@ def summary(res, slot=None):
             parts.append(f"EHP {pct:+.0f}%")
     if FOCUS == "sobrevivencia":       # o EHP vem logo depois do DPS
         parts.sort(key=lambda p_: 0 if p_.startswith(("DPS", "EHP")) else 1)
-    return " · ".join(parts[:5]) or "sem mudança"
+    return " · ".join(parts[:6]) or "sem mudança"
 
 
 def resists_from(stats):

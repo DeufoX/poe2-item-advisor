@@ -29,6 +29,64 @@ def mod_elements(key: str):
     return [e for e in (m.group(2), m.group(3)) if e]
 
 
+def only_runes(item):
+    """Uma cópia do item só com os mods das runas dele (None se não tem runa)."""
+    mods = [m for m in getattr(item, "mods", None) or [] if m.kind == "rune"]
+    if not mods:
+        return None
+    out = copy.copy(item)
+    out.mods = mods
+    return out
+
+
+def max_sockets(item):
+    """Soquetes que o item tem ou ainda pode ganhar com Artificer's Orb: 2 em peitoral e arma de duas mãos, 1 no resto.
+    Corrompido não muda mais."""
+    if item.corrupted:
+        return item.sockets
+    big = item.slot == "BodyArmour" or bool(re.match(r"Two Hand|Bows|Crossbows|Quarterstaves|Staves|Warstaves|Talismans",
+                                                    item.item_class or ""))
+    return max(item.sockets, 2 if big else 1)
+
+
+def with_runes(item, current):
+    """(item, explicação): o item sem as runas que vieram nele e com as da peça que você usa hoje, se couberem.
+    Runa se compra à parte: sem isso a peça sem runa perde para a sua só por causa dela, e a que vem com runa
+    parece melhor do que é."""
+    own, mine = only_runes(item), only_runes(current)
+    if item.rarity == "Unique" or current is None or item.slot != current.slot or not (own or mine):
+        return item, None
+    runes, note = [], ("i", "As runas que vieram nele não contam na comparação: a sua peça não usa runa.")
+    if mine:
+        n = getattr(current, "rune_count", 0) or current.sockets or 1
+        room = min(n, max_sockets(item))
+        names = ", ".join(m.text for m in mine.mods if not m.text.startswith("Bonded")) or "runas"
+        if room >= n:
+            runes = list(mine.mods)
+            add = n - item.sockets
+            note = ("i", f"Comparado com as suas runas nele ({names}): "
+                         + (f"cabem nos {item.sockets} soquete(s) que ele tem." if add <= 0 else
+                            f"ele tem {item.sockets} soquete(s), falta abrir {add} com Artificer's Orb."))
+        else:
+            for m in mine.mods if room else ():
+                text = re.sub(r"\d+(?:\.\d+)?", lambda x: f"{float(x[0]) * room / n:.4g}", m.text)
+                runes.append(dataclasses.replace(m, text=text, value=m.value * room / n if m.value is not None else None))
+            note = ("-", f"Não cabem todas as suas runas ({names}): só {room} de {n}, e "
+                         + ("item corrompido não ganha soquete." if item.corrupted else "ele não aceita mais soquetes."))
+    out = copy.copy(item)
+    out.mods = [m for m in item.mods if m.kind != "rune"] + runes
+    if runes:
+        out.sockets = max(item.sockets, 1)
+    raw = item.raw or ""
+    if raw.startswith(("Item Class:", "Rarity:")):         # copiado do jogo: troca as linhas de runa no próprio texto
+        lines = [x for x in raw.splitlines() if not x.rstrip().endswith("(rune)")]
+        at = next((i for i, x in enumerate(lines) if x.startswith("Item Level:")), None)
+        if at is not None:
+            lines[at + 1:at + 1] = ["--------"] + [m.text + " (rune)" for m in runes] if runes else []
+        out.raw = "\n".join(lines)
+    return out, note
+
+
 def item_resists(item):
     out = dict.fromkeys(ELEMENTS, 0.0)
     if item is None:

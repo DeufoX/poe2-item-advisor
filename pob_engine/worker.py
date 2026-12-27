@@ -52,7 +52,7 @@ function adv_stats(o)
            life = o.Life, es = o.EnergyShield, mana = o.Mana, spirit = o.Spirit,
            armour = o.Armour, evasion = o.Evasion, ehp = o.TotalEHP,
            fire = o.FireResist, cold = o.ColdResist, lightning = o.LightningResist, chaos = o.ChaosResist,
-           movement = o.EffectiveMovementSpeedMod, str = o.Str, dex = o.Dex, int = o.Int,
+           movement = (o.EffectiveMovementSpeedMod or 1) * 100, str = o.Str, dex = o.Dex, int = o.Int,
            fire_over = o.FireResistOverCap, cold_over = o.ColdResistOverCap,
            lightning_over = o.LightningResistOverCap, chaos_over = o.ChaosResistOverCap }
 end

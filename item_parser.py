@@ -81,6 +81,7 @@ class Item:
     req_level: int | None = None
     quality: int = 0
     sockets: int = 0
+    rune_count: int = 0              # runas encaixadas (só vem no arquivo do PoB)
     stack: int = 1
     corrupted: bool = False
     unidentified: bool = False

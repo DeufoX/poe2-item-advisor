@@ -189,10 +189,15 @@ def _evaluate(item: Item, profile: BuildProfile | None, gear=None, compare=True,
         ev = core(item, item)
         ev.reasons.insert(0, ("i", "Esse é um item que você já está usando."))
         return ev
-    ev = core(item, current)
+    # as runas não contam: compara com as suas na peça nova (se couberem)
+    same, rune_note = gearmod.with_runes(item, current)
+    ev = core(same, current)
+    ev.item = item
+    if rune_note:
+        ev.reasons.append(rune_note)
     # antes da comparação: a nota já conta o dano (pelo PoB, se a build dele estiver carregada)
     role = weapon_roles.role(profile, gear, target) if pos else None
-    if not (compare and _pob_compare(ev, item, pos, role)):
+    if not (compare and _pob_compare(ev, same, pos, role)):
         _weapon_damage(ev, item, current if compare else None)
     if compare and current is not None:
         cur = core(current, current)

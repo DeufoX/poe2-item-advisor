@@ -2006,6 +2006,10 @@ class App:
             budget = None
         level = self.level_var.get().strip()
         level = int(level) if level.isdigit() else None
+        pc = getattr(self.gear, "pob_char", None) if self.use_gear_var.get() and self.gear.pob_file is not None else None
+        if level and pc and (pc.level or 0) > level:
+            level = pc.level         # você já passou do nível que estava escrito: não esconde o que já pode usar
+            self.level_var.set(str(level))
         min_level = self.minlevel_var.get().strip()
         min_level = int(min_level) if min_level.isdigit() and int(min_level) > 0 else None
         if min_level and level and min_level > level:
@@ -2141,7 +2145,7 @@ class App:
                                 c_w = self.pricer.resolve_weapon_category(cur_w.base, fam_w)
                                 if c_w and item_parser.CATEGORY_TO_CLASS.get(c_w):
                                     cur_w.item_class = item_parser.CATEGORY_TO_CLASS[c_w]
-                    needs, sp_need = None, 0
+                    needs, sp_need, cur, min_dps = None, 0, None, None
                     if gear is not None:
                         if pos:
                             cur = next(iter(gear.equipped_for(bi)), None)
@@ -2150,13 +2154,20 @@ class App:
                                                      score_fn=lambda it: evaluator.evaluate(it, profile).score)
                         if gear.has_resists:
                             needs = gear.for_position(bi).need_without(bi.slot, cur)
+                            for e, v in gearmod.item_resists(gearmod.only_runes(cur)).items():
+                                if e in needs:       # a runa da sua peça vai também na nova
+                                    needs[e] = max(0.0, needs[e] - v)
                         if bi.slot in gearmod.SPIRIT_SLOTS:
                             sp_need = gear.spirit_need_without(cur)
+                    if bi.slot in ("Weapon", "Offhand") and cur is not None and not any("spell" in m.key for m in bi.mods):
+                        mine = weapon_dps.weapon_dps(cur)
+                        # folga: a sua conta com qualidade e runas, e a do anúncio quase sempre vem sem
+                        min_dps = mine.total * 0.85 if mine else None
                     url, total, rows, query = self.pricer.scan_slot(bi, cat, budget, level, limit=depth,
                                                                     price_currency=currency, resist_needs=needs,
                                                                     spirit_need=sp_need, min_level=min_level,
                                                                     status="available" if in_person else None,
-                                                                    defences=profile.defences,
+                                                                    defences=profile.defences, min_dps=min_dps,
                                                                     ammo=bool(weapon_roles.blocked(profile, gear, bi)))
                 except ScanStopped:
                     raise
@@ -2188,7 +2199,7 @@ class App:
                     ex = r["exalted"]
                     batch.append({"bi": bi, "ev": ev, "listing": r["listing"], "listing_item": r["item"], "exalted": ex,
                                   "cb": ev.score / max(ex, 0.05) if ex is not None else 0.0,
-                                  "url": url, "query": query})
+                                  "url": r.get("url") or url, "query": r.get("query") or query})
                 put("scanbatch", batch)
 
         self.scan_progress = "Escaneando…" + (f" (mantidos, únicos que você usa: {'; '.join(kept)})" if kept else "")

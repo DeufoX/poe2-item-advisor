@@ -4,6 +4,7 @@ Respeita o limite de requisições do trade (lê os cabeçalhos X-Rate-Limit) e 
 """
 import json
 import math
+import re
 import statistics
 import threading
 import time
@@ -51,6 +52,8 @@ class ScanStopped(Exception):
 
 
 REFUSED_PAUSE = 600             # depois de uma recusa do site, espera 10 min antes de tentar de novo
+TRADE_CAP = 10000               # o site não conta além disso
+MANY = 300                      # acima disso, os mais baratos da busca não são os que interessam
 SCAN_MAX_WAIT = 330             # o scan espera até 5,5 min pelo limite do trade (janela de 5 min) em vez de pular o slot
 
 
@@ -552,7 +555,8 @@ class Pricer:
 
     # ------------------------------------------------------------ scan do mercado
     def scan_slot(self, build_item, category, max_price_ex=None, char_level=None, limit=20, price_currency=None,
-                  resist_needs=None, defences=None, spirit_need=0, status=None, min_level=None, ammo=False):
+                  resist_needs=None, defences=None, spirit_need=0, status=None, min_level=None, ammo=False,
+                  min_dps=None):
         """Anúncios de compra instantânea mais baratos que têm os mods que a build pede nesse slot.
 
         Retorna (url_da_busca, total, [ {"item": json, "listing": json, "exalted": valor} ]).
@@ -575,6 +579,7 @@ class Pricer:
                 mods = [m for m in mods if not (gearmod.mod_elements(m.key) and
                                                 all(resist_needs.get(e, 1) < 1 for e in gearmod.mod_elements(m.key)))]
             filters = self._stat_filters(mods, _local(category), ratio=0.6)
+            must = self._must_have(mods, category)
             n_build = len(filters)
             self._add_same_defence(filters, mods, category, defences, 0.6)
             # ...e a que falta vira filtro de "resistência total" (conta qualquer mod que dê aquele elemento).
@@ -624,7 +629,67 @@ class Pricer:
             q["filters"]["req_filters"] = {"filters": {"lvl": lvl}}
         if not build_item.unique:
             self._only_defences(q, category, defences)
+            return self._scan_tight(q, must, limit, min_dps if (category or "").startswith("weapon.") else None)
         return self._scan_listings(q, {"price": "asc"}, limit)
+
+    def _must_have(self, mods, category):
+        """O mod que define a peça e que a busca exige: velocidade de movimento e "+N to Level of all ... Skills".
+        Em arma não: lá o dano compensa a falta do nível."""
+        out = []
+        for m in mods if not (category or "").startswith(("weapon.", "jewel")) else ():
+            speed = m.key == "#% increased movement speed"
+            if m.value and (speed or re.search(r"to level of all .*skills$", m.key)):
+                sid = self.stat_id(m.key, _local(category), m.kind)
+                if sid:
+                    low = m.value - 5 if speed else m.value - (m.value >= 3)
+                    out.append({"id": sid, "value": {"min": math.floor(low)}})
+        return out
+
+    def _scan_tight(self, q, must, limit, min_dps=None):
+        """Os mais baratos de uma busca larga são sucata de 1 ex. Então exige o mod principal da peça e, enquanto
+        sobrar anúncio demais, mais mods do guia; se apertou demais, completa com a busca anterior.
+        min_dps: arma tem de chegar perto do dano da sua (o mod principal dela)."""
+        counts = [s for s in q.get("stats") or [] if s["type"] == "count"]
+        if not counts:
+            return self._scan_listings(q, {"price": "asc"}, limit)
+        base, few = counts[0], min(limit, 10)
+        need, top = base["value"]["min"], len(base["filters"])
+
+        def search(extra, strict):
+            q2 = json.loads(json.dumps(q))
+            q2["stats"][q["stats"].index(base)]["value"]["min"] = min(top, need + extra)
+            if strict and must:
+                q2["stats"].append({"type": "and", "filters": must})
+            if strict and min_dps:
+                q2["filters"].setdefault("equipment_filters", {"filters": {}})["filters"]["dps"] = {"min": int(min_dps)}
+            return q2, self._post_search({"query": q2, "sort": {"price": "asc"}}, max_sleep=SCAN_MAX_WAIT)
+
+        strict, rare = bool(must or min_dps), []
+        found = [search(0, strict)]
+        if strict and found[0][1].get("total", 0) < few:
+            strict, rare = False, found                # quase ninguém tem o mod principal: completa sem ele
+            found = [search(0, False)]
+        extra = 0
+        while found[-1][1].get("total", 0) >= MANY and need + extra < top and len(found) + len(rare) < 4:
+            step = 2 if found[-1][1]["total"] >= TRADE_CAP and need + extra + 1 < top else 1
+            found.append(search(extra + step, strict))
+            if step == 2 and found[-1][1].get("total", 0) < few:
+                found.insert(-1, search(extra + 1, strict))
+                break
+            extra += step
+        found += rare
+        # da mais apertada para a mais larga, até juntar os anúncios pedidos
+        rows, seen, first = [], set(), None
+        for q2, data in reversed(found):
+            if len(rows) >= limit:
+                break
+            url, total, got, _ = self._listings(q2, data, limit, seen)
+            if got and first is None:
+                first = (url, total, q2)
+            rows += [dict(r, url=url, query=q2) for r in got[:limit - len(rows)]]
+        if first is None:
+            first = (f"{TRADE_WEB}/{quote(self.league)}/{found[0][1].get('id')}", found[0][1].get("total", 0), found[0][0])
+        return first[0], first[1], rows, first[2]
 
     def scan_jewels(self, weights, max_price_ex=None, limit=20, price_currency=None, status=None):
         """Joias (não únicas) com vários dos mods que mais rendem no personagem, das mais baratas em diante.
@@ -656,8 +721,14 @@ class Pricer:
 
     def _scan_listings(self, q, sort, limit):
         """Faz a busca e baixa os primeiros anúncios: (url, total, linhas, consulta)."""
-        data = self._post_search({"query": q, "sort": sort}, max_sleep=SCAN_MAX_WAIT)
+        return self._listings(q, self._post_search({"query": q, "sort": sort}, max_sleep=SCAN_MAX_WAIT), limit)
+
+    def _listings(self, q, data, limit, seen=None):
+        """Baixa os primeiros anúncios de uma busca já feita (seen: ids já baixados, que não repetem)."""
         qid, ids = data.get("id"), data.get("result", [])
+        if seen is not None:
+            ids = [i for i in ids if i not in seen][:limit]
+            seen.update(ids)
         url = f"{TRADE_WEB}/{quote(self.league)}/{qid}"
         self.load_ninja()
         out = []

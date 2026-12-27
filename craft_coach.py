@@ -83,7 +83,7 @@ MIN_LEVEL.update({n: lv for t in (_IRON, _GOLD, _HIDE) for n, lv, _m in t})
 LORDS = {"Omen of the Sovereign": "Ulaman", "Omen of the Liege": "Amanamu", "Omen of the Blackblooded": "Kurgal"}
 _VALUES = (0.1, 0.3, 0.5, 0.7, 0.9)
 _NO_QUALITY = ("Rings", "Amulets", "Belts")
-_STATS = ("dps", "life", "es", "ehp", "fire", "cold", "lightning", "chaos", "mana", "spirit")
+_STATS = ("dps", "life", "es", "ehp", "fire", "cold", "lightning", "chaos", "mana", "spirit", "movement")
 _RANGE = re.compile(r"\((-?[\d.]+)-(-?[\d.]+)\)")
 _ELE = ("fire", "cold", "lightning")
 _RES, _POOL = ("fire", "cold", "lightning", "chaos"), ("life", "es")
@@ -368,8 +368,8 @@ class Model:
             b, e = self.cur, self.empty
             self.fast = (w, b["dps"], b["life"] + b["es"], e["life"] + e["es"], b["ehp"], e["ehp"],
                          sum((d if d >= 0 else 0) * w[2][0] + (d if d < 0 else 0) * w[2][1]
-                             for d in (e[k] - b[k] for k in _RES)), e["dps"] - self.pbase)
-        _w, dps0, pool0, pool, ehp0, ehp, res, fixed = self.fast
+                             for d in (e[k] - b[k] for k in _RES)), e["dps"] - self.pbase, b["movement"], e["movement"])
+        _w, dps0, pool0, pool, ehp0, ehp, res, fixed, mov0, mov = self.fast
         inc = flat = ele = 0.0
         mult, more = 1.0, None
         for a in affs:
@@ -383,6 +383,8 @@ class Model:
                     pool += v
                 elif k == "ehp":
                     ehp += v
+                elif k == "movement":
+                    mov += v
                 elif k in _RES:
                     more = more or {}
                     more[k] = more.get(k, 0.0) + v
@@ -396,6 +398,9 @@ class Model:
         if ehp0:
             d = (ehp / ehp0 - 1) * 100
             out += d * w[3][d < 0]
+        if mov0:
+            d = (mov / mov0 - 1) * 100
+            out += d * w[4][d < 0]
         if more:
             res = 0.0
             for k in _RES:

@@ -139,6 +139,8 @@ def parse_pob_item(raw: str, pob_slot: str) -> Item | None:
             item.properties["Evasion Rating" if k == "Evasion" else k] = v.strip()
         elif k == "Sockets":
             item.sockets = v.count("S")
+        elif k == "Rune" and v.strip() != "None":
+            item.rune_count += 1
     mods = rest[i:]
     for j, l in enumerate(mods):
         low = l.lower()
