@@ -1552,7 +1552,10 @@ class App:
             return
         if log.level and hasattr(self, "level_var"):
             lvl = str(log.level[2])
-            if self.level_var.get() != lvl:
+            pc = getattr(self.gear, "pob_char", None) if self.gear.pob_file is not None else None
+            # o último "is now level" pode ser de outro personagem seu
+            mine = not pc or not pc.class_name or log.level[1] in (pc.class_name, pc.ascendancy)
+            if mine and self.level_var.get() != lvl:
                 self.level_var.set(lvl)
                 self.cfg["char_level"] = lvl
         cur = log.current()
@@ -1561,7 +1564,7 @@ class App:
         if act is None and not endgame:
             return
         # penalidade de resistência
-        want_act = 99 if endgame else min(act, 6)
+        want_act = self.gear.real_act(99 if endgame else min(act, 6))
         if self.gear.pob_file is not None and self.gear.act != want_act:
             self.gear.set_act(want_act)
             lbl = next((l for l, n in self.act_choices if n == want_act), None)

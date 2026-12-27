@@ -1,7 +1,2 @@
-- Scan do mercado: agora traz itens bons em todos os tipos de peça. Antes ele baixava só os mais baratos, que eram sucata, e quase tudo ficava escondido por não melhorar o personagem.
-- Scan: bota precisa ter velocidade de movimento, e amuleto, luva e elmo precisam ter "+N to Level of all ... Skills", quando o guia pede. Se quase ninguém vende assim, ele completa com o resto.
-- Scan: arma precisa ter um dano perto do da sua (85% ou mais); antes a busca não olhava o DPS.
-- Velocidade de movimento agora conta na nota e no ganho, e aparece no resumo ("Movimento +24%").
-- Runas não contam mais na comparação: a peça nova é medida com as suas runas no lugar. O programa avisa se elas cabem, se falta abrir soquete com Artificer's Orb ou se não cabem (item corrompido). Vale no Scan e na janela do item.
-- Scan: se o seu personagem já passou do nível escrito no campo, ele usa o nível do personagem.
-- O Scan faz até 4 buscas por peça em vez de 1, então demora mais quando você busca todos os slots.
+- Corrigido: personagem de endgame que passava por uma área da campanha (uma cidade do Ato 2, por exemplo) ficava com as resistências 50% mais altas no programa, e o Scan parava de procurar resistência. Do nível 70 em diante vale sempre a penalidade de endgame.
+- Corrigido: o campo de nível voltava para o nível de outro personagem seu, lido do log do jogo.

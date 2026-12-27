@@ -29,6 +29,9 @@ def mod_elements(key: str):
     return [e for e in (m.group(2), m.group(3)) if e]
 
 
+ENDGAME_LEVEL = 70      # com esse nível a campanha já acabou
+
+
 def only_runes(item):
     """Uma cópia do item só com os mods das runas dele (None se não tem runa)."""
     mods = [m for m in getattr(item, "mods", None) or [] if m.kind == "rune"]
@@ -179,6 +182,7 @@ class Gear:
         self.swap_items = list(ch.swap_items)
         self.set3_items = list(getattr(ch, "set3_items", []))
         self.pob_char = ch
+        self.act = self.real_act(self.act)
         if ch.resists:
             self.resists, self.pob_notes = pob_reader.adjust_resists(ch, self.act)
         self.pob_mtime = path.stat().st_mtime
@@ -188,8 +192,14 @@ class Gear:
             self.save()
         return ch
 
+    def real_act(self, act):
+        """A penalidade de resistência é do progresso do personagem, não da área: quem já está no endgame e passa
+        por uma área da campanha continua com -60%."""
+        ch = getattr(self, "pob_char", None) if self.pob_file is not None else None
+        return 99 if act not in (None, 99) and ch and (ch.level or 0) >= ENDGAME_LEVEL else act
+
     def set_act(self, act):
-        self.act = act
+        act = self.act = self.real_act(act)
         if self.pob_file is not None and getattr(self, "pob_char", None) and self.pob_char.resists:
             import pob_reader
             self.resists, self.pob_notes = pob_reader.adjust_resists(self.pob_char, act)
