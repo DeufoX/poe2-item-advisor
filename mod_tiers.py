@@ -16,6 +16,7 @@ POB_DATA = Path(os.environ.get("APPDATA", "")) / "Path of Building Community (Po
 
 _mods = None
 _tags = None
+_abyss = None
 _LINE = re.compile(r'^\s*\["([^"]+)"\] = \{ type = "(Prefix|Suffix)", affix = "([^"]*)", (.*?), statOrder = .*?'
                    r'level = (\d+), group = "([^"]+)", weightKey = \{([^}]*)\}, weightVal = \{([^}]*)\}')
 
@@ -58,6 +59,22 @@ def mods():
         data = json.loads(CACHE.read_text(encoding="utf-8"))
     _mods = data
     return data
+
+
+def abyss_mods():
+    """Mods que só saem no Well of Souls (Ulaman, Amanamu, Kurgal), no mesmo formato de mods()."""
+    global _abyss
+    if _abyss is None:
+        src, _abyss = POB_DATA / "ModVeiled.lua", []
+        for line in src.read_text(encoding="utf-8", errors="ignore").splitlines() if src.exists() else []:
+            m = _LINE.match(line)
+            if m:
+                texts = re.findall(r'"([^"]*)"', m.group(4))
+                _abyss.append({"id": m.group(1), "type": m.group(2).lower(), "affix": m.group(3), "texts": texts,
+                               "keys": [_avg_text(t)[0] for t in texts], "level": int(m.group(5)),
+                               "group": m.group(6), "wk": re.findall(r'"([^"]+)"', m.group(7)),
+                               "wv": [int(float(x)) for x in re.findall(r"-?[\d.]+", m.group(8))]})
+    return _abyss
 
 
 def base_tags(base):

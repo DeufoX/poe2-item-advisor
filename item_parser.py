@@ -84,6 +84,7 @@ class Item:
     stack: int = 1
     corrupted: bool = False
     unidentified: bool = False
+    unrevealed: str | None = None    # osso usado e mod ainda escondido: prefix / suffix / ?
     mods: list = field(default_factory=list)
     properties: dict = field(default_factory=dict)
 
@@ -194,6 +195,11 @@ def parse(text: str, known_bases=None) -> Item:
                 continue
             if low.startswith(("note:", "place into an allocated")):      # preço / texto de ajuda das joias
                 continue
+            if _UNREVEALED.search(low):             # osso já usado, mod ainda escondido (Well of Souls)
+                side = re.search(r"\b(prefix|suffix)\b", low)
+                item.unrevealed = (side.group(1) if side else pending_affix if pending_affix in ("prefix", "suffix")
+                                   else None) or item.unrevealed or "?"
+                continue
             pm = _PROP.match(line)
             if pm and not after_item_level and not _looks_like_mod(line):
                 k, v = pm.group(1).strip(), pm.group(2).strip()
@@ -219,11 +225,23 @@ def parse(text: str, known_bases=None) -> Item:
             sec_has_mods = True
         _ = sec_has_mods
 
+    if not item.is_equipment:
+        item.unrevealed = None             # o texto do osso também fala do Well of Souls
+    if item.unrevealed:                    # a linha do mod escondido vem embaralhada, sem número nenhum
+        hid = [m for m in item.mods if m.kind == "desecrated" and m.value is None]
+        if item.unrevealed == "?" and hid and hid[0].affix in ("prefix", "suffix"):
+            item.unrevealed = hid[0].affix
+        item.mods = [m for m in item.mods if m not in hid]
+
     # texto de "flavour" de únicos costuma vir por último e sem números; descarta linhas sem número
     # que parecem frase (só para únicos, para não poluir a análise)
     if item.rarity == "Unique":
         item.mods = [m for m in item.mods if m.value is not None or len(m.text.split()) <= 6]
     return item
+
+
+# "Take this item to the Well of Souls to reveal the Desecrated Modifier", "Unrevealed ... Modifier"
+_UNREVEALED = re.compile(r"well of souls|\bunrevealed\b|^desecrated( prefix| suffix)?( modifier)?( \(desecrated\))?$")
 
 
 def _looks_like_mod(line: str) -> bool:

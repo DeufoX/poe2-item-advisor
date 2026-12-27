@@ -1,6 +1,5 @@
-- Novo botão "Link da build…": cole o link do guia e o programa atualiza todas as etapas da build. Se o site só aceitar navegador (comum no Mobalytics), ele abre o guia, você clica em "Download Build File" e ele pega o arquivo da pasta Downloads. As joias são mantidas e os arquivos antigos ficam guardados em cache.
-- Avaliar craft agora compara os caminhos com Transmutation, Augmentation, Regal, Alchemy, Exalted, Chaos, Annulment, Essences, ossos do Well of Souls e Omens, e mostra o melhor passo a passo, com o custo e a chance.
-- Item raro cheio: ele diz se vale a última tentativa de melhorar e a chance de piorar.
-- O implícito da base não aparece mais como se fosse um mod do item.
-- Base da sua build que também vende bem mostra "BASE DE CRAFT" junto com "VENDER NO TRADE".
-- Item mágico é reconhecido mesmo quando o site do trade não responde.
+- Avaliar craft: item com mod do abismo ainda escondido agora mostra quais mods escolher no Well of Souls, do melhor para o pior, e se vale o Omen of Abyssal Echoes (um reroll das opções).
+- Os mods exclusivos do abismo (Ulaman, Amanamu, Kurgal) entram na conta, com os omens que garantem cada um deles.
+- Novas currencies no caminho do craft: Alloys do Verisium e as que põem Forgemark (Crimson, Sanguine e Sovereign Iron, os Hides e os Golds).
+- Mods "while Surrounded" contam pela metade, porque valem no mapa e quase nunca em boss; os que dependem de Ready Stance ou Buried Blades aparecem com aviso.
+- Quarterstaff: as essências usavam a tabela de mods do Staff; corrigido.

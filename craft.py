@@ -178,6 +178,8 @@ def potential(item):
     # mods e espaço livre
     import craft_coach
     explicit = craft_coach.affixes(item)          # mod de duas linhas (físico + accuracy) conta como um
+    if item.unrevealed:
+        explicit.append(craft_coach.Affix(item.unrevealed.replace("?", ""), "?", []))    # ainda escondido, mas ocupa lugar
     c.good_mods = valuable_mods(item)
     maxm = {"Normal": 0, "Magic": 2, "Rare": 6}[item.rarity]
     c.open_slots = max(0, maxm - len(explicit))

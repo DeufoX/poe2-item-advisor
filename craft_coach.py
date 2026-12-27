@@ -25,6 +25,9 @@ SAMPLES = 1000
 EX_PER_GAIN = 2.0                     # quanto vale pagar por cada ponto de ganho a mais no item pronto
 MIN_CHANCE = 0.05                     # menos que isso não vale nem com currency barata
 MIN_GAIN = 3
+GOOD = 8                              # ganho a partir do qual um mod é bom
+OPTIONS = 3                           # opções que o Well of Souls mostra
+ECHOES = "Omen of Abyssal Echoes"
 # nível mínimo de mod de cada orb (poe2db, dezembro de 2026)
 MIN_LEVEL = {"Greater Orb of Transmutation": 44, "Perfect Orb of Transmutation": 70,
              "Greater Orb of Augmentation": 44, "Perfect Orb of Augmentation": 70,
@@ -34,6 +37,49 @@ BONE = {"Weapon": "Preserved Jawbone", "Quiver": "Preserved Jawbone", "Ring": "P
         "Amulet": "Preserved Collarbone", "Belt": "Preserved Collarbone"}         # o resto (armadura): Rib
 SWAP_ESSENCES = ("Essence of Hysteria", "Essence of Delirium", "Essence of Horror", "Essence of Insanity",
                  "Essence of the Abyss", "Essence of the Breach", "Essence of the Sanguar", "Bloodbound Essence")
+# Verisium: tira um mod ao acaso e garante este (poe2db, dezembro de 2026); tipo de base -> mod no PoB
+_MARTIAL = ("One Hand Sword", "One Hand Axe", "One Hand Mace", "Two Hand Sword", "Two Hand Axe", "Two Hand Mace", "Spear",
+            "Bow", "Warstaff", "Dagger", "Crossbow", "Flail", "Talisman")
+_CASTER = ("Staff", "Wand", "Sceptre")
+_each = lambda types, mod: dict.fromkeys(types, mod)
+ALLOYS = {
+    "Sovereign Alloy": {**_each(_MARTIAL + _CASTER, "AlloyEffectOfSocketedAugments1"),
+                        **_each(("Helmet", "Body Armour", "Gloves", "Boots", "Shield", "Focus"), "AlloyLocalWardIncreasePercent1"),
+                        **_each(("Ring", "Amulet", "Belt"), "AlloyEffectOfResistanceMods1")},
+    "Celestial Alloy": {**_each(("Staff", "Wand"), "AlloySpellLevelManaHybrid1"), **_each(_MARTIAL, "AlloyAccuracyCritChanceHybrid1")},
+    "Transcendent Alloy": {"Staff": "AlloyCastSpeedDamageAsExtraColdHybrid1",
+                           **_each(("Wand", "Focus"), "AlloyCastSpeedDamageAsExtraColdHybridOneHand1"),
+                           **_each(_MARTIAL, "AlloyAttributeIncreasedLocalPhysicalDamageHybrid1")},
+    "The Runefather's Alloy": {**_each(("One Hand Mace", "Two Hand Mace"), "AlloyRetainGlory1"), "Warstaff": "AlloyBellLimit1",
+                               "Spear": "AlloyMeleeStrikeRange1", "Talisman": "AlloyLightningDamageIgnites1"},
+    "The Runebinder's Alloy": {"Staff": "AlloyNaturesArchon1", "Wand": "AlloyElementalSkillLimit1",
+                               "Sceptre": "AlloyPuppeteerStacks1", "Crossbow": "AlloyBallistaLimit1", "Bow": "AlloyMarkEffect"},
+    "Runic Alloy": {"Ring": "AlloyMaximumRunicWard1", "Amulet": "AlloyMaximumRunicWardPercent1", "Belt": "AlloyRunicWardRechargeRate1"},
+    "Adaptive Alloy": {"Staff": "AlloyDamageAsExtraFireTwoHandWhileMissingRunicWard1",
+                       "Wand": "AlloyDamageAsExtraFireWhileMissingRunicWard1", "Gloves": "AlloyAttackSpeedIfMissingWardRecently1"},
+    "Protective Alloy": {**_each(_MARTIAL + _CASTER, "AlloyMaximumRunicWardWeapon1"), "Belt": "AlloyRecoverRunicWardOnCharmUse1",
+                         "Shield": "AlloyRunicWardOnBlock1"},
+    "Expansive Alloy": {"Gloves": "AlloyRemnantPickupRange1", "Body Armour": "AlloyPresenceAreaOfEffect1",
+                        "Helmet": "AlloyManaCostEfficiency1", "Boots": "AlloyTemporaryMinionSkillLimit1"},
+    "Swift Alloy": {"Gloves": "AlloyCastSpeedGloves1", "Ring": "AlloyAttackSpeedRing1",
+                    **_each(("Shield", "Focus"), "AlloyTotemPlacementSpeed1")},
+    "Cyclonic Alloy": {"Body Armour": "AlloyReducedSlowPotency1", "Boots": "AlloySkillEffectDuration1",
+                       "Gloves": "AlloyDamagingAilmentDuration1", "Helmet": "AlloyArchonDuration1"},
+    "Prismatic Alloy": {"Gloves": "AlloyElementalPenetration1", **_each(_MARTIAL, "AlloyAilmentMagnitude1"),
+                        **_each(("Staff", "Wand", "Focus"), "AlloyExposureEffect1"),
+                        "Sceptre": "AlloyMinionDamagingAilmentMagnitude1"},
+    "Mystic Alloy": {"Helmet": "AlloySpellAreaOfEffect1", "Gloves": "AlloyAttackAreaOfEffect1", "Boots": "AlloySpiritOnBoots1",
+                     "Quiver": "AlloyChanceToChain1", **_each(_CASTER, "AlloyMaximumElementalInfusions1")},
+}
+# Forgemark (liga Conquerors): VOCÊ escolhe o mod que sai; no Reforging Bench ele vira outro ao acaso, fraturado.
+# Não funciona em item que já tem mod fraturado. (nome, nível mínimo do mod, item level máximo)
+_IRON = (("Crimson Iron", 1, 64), ("Sanguine Iron", 35, 100), ("Sovereign Iron", 50, 100))
+_GOLD = (("Vermilion Gold", 1, 64), ("Auric Gold", 35, 100), ("Eternal Gold", 50, 100))
+_HIDE = (("Scarlet Hide", 1, 64), ("Incurable Hide", 35, 100), ("Undying Hide", 50, 100))
+FORGE = {"Weapon": _IRON, "Quiver": _IRON, "Ring": _GOLD, "Amulet": _GOLD}          # armadura e cinto: _HIDE
+MIN_LEVEL.update({n: lv for t in (_IRON, _GOLD, _HIDE) for n, lv, _m in t})
+# omens que garantem um mod do lorde entre as opções do Well of Souls (só arma e joalheria)
+LORDS = {"Omen of the Sovereign": "Ulaman", "Omen of the Liege": "Amanamu", "Omen of the Blackblooded": "Kurgal"}
 _VALUES = (0.1, 0.3, 0.5, 0.7, 0.9)
 _NO_QUALITY = ("Rings", "Amulets", "Belts")
 _STATS = ("dps", "life", "es", "ehp", "fire", "cold", "lightning", "chaos", "mana", "spirit")
@@ -61,6 +107,7 @@ class Family:
     group: str
     tiers: list                   # [(nível, [textos])], do melhor para o pior
     keys: set
+    lord: str = ""                # Ulaman / Amanamu / Kurgal (só no Well of Souls)
 
     def allowed(self, min_level):
         """Tiers que o orb pode dar. Família toda abaixo do mínimo: continua saindo, no melhor tier dela."""
@@ -78,6 +125,27 @@ def families(base, ilvl):
     for f in out.values():
         f.tiers.sort(key=lambda t: -t[0])
     return out
+
+
+def abyss_families(base, ilvl):
+    """Mods exclusivos do Well of Souls que podem sair nesta base."""
+    tags, out = mod_tiers.base_tags(base), {}
+    for e in mod_tiers.abyss_mods():
+        if e["level"] <= ilvl and mod_tiers._weight(e, tags) > 0:
+            out[(e["type"], e["group"])] = Family(e["type"], e["group"], [(e["level"], e["texts"])],
+                                                  {base_key(k) for k in e["keys"]},
+                                                  next((x for x in LORDS.values() if x in e["affix"]), ""))
+    return out
+
+
+# condições que o PoB não liga sozinho: mede o mod sem elas e avisa que depende
+_COND = re.compile(r" (while Surrounded|if you have used a skill from Ready Stance Recently|"
+                   r"while at least \d+ Buried Blades are in your Presence|while you have a Totem)$", re.I)
+
+
+_HALF = re.compile(r" while Surrounded$", re.I)   # comum no mapa, raro em boss: conta pela metade
+_WHEN = (("surrounded", "cercado de inimigos"), ("ready stance", "logo depois de usar skill em Ready Stance"),
+         ("buried blades", "com 5 Buried Blades perto"), ("totem", "com um totem ativo"))
 
 
 def roll(texts, t=0.5):
@@ -133,6 +201,7 @@ class Model:
         self.base, self.ilvl = item.base, item.item_level or 0
         self.calc, self.pos, self.skill, self.check = calc, pos, skill, check
         self.fam = families(item.base, self.ilvl)
+        self.abyss = {k: f for k, f in abyss_families(item.base, self.ilvl).items() if k not in self.fam}
         self.weapon = item.slot == "Weapon"
         runes = [re.sub(r"\{[^}]*\}", "", ln).strip() for ln in (cur.raw or "").splitlines() if "{rune}" in ln] \
             if cur is not None and cur.slot == item.slot and item.slot in ("Weapon", "Offhand") else []
@@ -152,7 +221,8 @@ class Model:
     def _essences(self):
         """[(nome, "up" mágico→raro / "swap" troca um mod do raro, Family, textos)] das essências desta base."""
         src = mod_tiers.POB_DATA / "Essence.lua"
-        typ = (craft.all_bases().get(self.base) or {}).get("type", "")
+        b = craft.all_bases().get(self.base) or {}
+        typ = "Warstaff" if b.get("sub") == "Warstaff" else b.get("type", "")
         self.extra = {}                    # mods que só a essência dá
         if not src.exists() or not typ:
             return []
@@ -167,6 +237,12 @@ class Model:
             if f is None:
                 f = self.extra[key] = Family(*key, [(e["level"], e["texts"])], {base_key(k) for k in e["keys"]})
             out.append((name, "swap" if name.startswith("Perfect ") or name in SWAP_ESSENCES else "up", f, e["texts"]))
+        for name, table in ALLOYS.items():
+            e = by_id.get(table.get(typ))
+            if e:
+                key = (e["type"], e["group"])
+                f = self.extra.setdefault(key, Family(*key, [(e["level"], e["texts"])], {base_key(k) for k in e["keys"]}))
+                out.append((name, "swap", f, e["texts"]))
         return out
 
     def learn(self, affs):
@@ -211,12 +287,16 @@ class Model:
         ref = self.ask(self.ctx) if self.ctx else self.empty
         self.unit = {}                # família -> (valor medido, fator de DPS, {stat: soma})
         self.ref = ref
-        for key, f in [*self.fam.items(), *self.extra.items()]:
+        for key, f in [*self.fam.items(), *self.extra.items(), *self.abyss.items()]:
             rest = [x for x in roll(f.tiers[0][1]) if not self._damage(x)]
             if rest:
                 self.unit[key] = self._unit(rest)
 
     def _unit(self, rest):
+        """(tamanho, multiplicador de DPS, somas nos outros stats) do mod."""
+        if any(_HALF.search(x) for x in rest):
+            size, mult, add = self._unit([_HALF.sub("", x) for x in rest])
+            return size, 1 + (mult - 1) / 2, {k: v / 2 for k, v in add.items()}
         got, ref = self.ask(self.ctx + rest), self.ref
         add = {k: got[k] - ref[k] for k in _STATS if k != "dps" and abs(got[k] - ref[k]) > 0.01}
         return self._size(rest), got["dps"] / ref["dps"] if ref["dps"] > 0 else 1.0, add
@@ -311,11 +391,11 @@ class State:
 @dataclass(frozen=True)
 class Move:
     """Uma currency (com o omen, se tiver) usada no item."""
-    kind: str                     # trans / alch / aug / regal / ess / exalt / bone / perfect / chaos / annul
+    kind: str                     # trans / alch / aug / regal / ess / exalt / bone / perfect / forge / chaos / annul
     name: str
     side: str = ""                # lado forçado pelo omen
     omen: str = ""
-    how: str = ""                 # greater (2 mods) / echoes / lowest / desecrated
+    how: str = ""                 # greater (2 mods) / echoes / lowest / desecrated / nome do lorde
 
     @property
     def cost(self):
@@ -325,7 +405,7 @@ class Move:
     @property
     def label(self):
         t = (self.omen + " + " if self.omen else "") + self.name
-        return t + " no Well of Souls" if self.kind == "bone" else t
+        return t + (" no Well of Souls" if self.kind == "bone" else " + Reforging Bench" if self.kind == "forge" else "")
 
 
 def _moves(slot, ilvl):
@@ -349,7 +429,8 @@ def _moves(slot, ilvl):
                                                                    "Omen of Dextral Exaltation")],
         "bone": [Move("bone", n) for n in bones]
         + [Move("bone", bones[0], s, o) for o, s in both("Omen of Sinistral Necromancy", "Omen of Dextral Necromancy")]
-        + [Move("bone", bones[0], "", "Omen of Abyssal Echoes", "echoes")],
+        + [Move("bone", bones[0], "", ECHOES, "echoes")]
+        + [Move("bone", bones[0], "", o, lord) for o, lord in LORDS.items() if slot in BONE and slot != "Quiver"],
         "fix": [Move("annul", "Orb of Annulment")]
         + [Move("annul", "Orb of Annulment", s, o) for o, s in both("Omen of Sinistral Annulment",
                                                                     "Omen of Dextral Annulment")]
@@ -357,7 +438,8 @@ def _moves(slot, ilvl):
         + [Move("chaos", n) for n in ("Chaos Orb", "Greater Chaos Orb", "Perfect Chaos Orb")]
         + [Move("chaos", "Greater Chaos Orb", s, o) for o, s in both("Omen of Sinistral Erasure",
                                                                      "Omen of Dextral Erasure")]
-        + [Move("chaos", "Greater Chaos Orb", "", "Omen of Whittling", "lowest")],
+        + [Move("chaos", "Greater Chaos Orb", "", "Omen of Whittling", "lowest")]
+        + [Move("forge", n) for n, _lv, top in FORGE.get(slot, _HIDE) if ilvl <= top],
     }
     return {k: [m for m in v if m.cost is not None] for k, v in out.items()}
 
@@ -379,7 +461,7 @@ class Sim:
 
     def __init__(self, model, slot, rng):
         self.m, self.rng = model, rng
-        self.fams = list(model.fam.values())
+        self.fams, self.abyss = list(model.fam.values()), list(model.abyss.values())
         self.moves = _moves(slot, model.ilvl)
         self.made, self.cost = {}, {}
         up, perfect = [], []
@@ -393,19 +475,26 @@ class Sim:
         up = [x for x in up if x[0] > base + 1]
         up = [x for x in up if not any(y[0] >= x[0] and y[1].cost < x[1].cost for y in up)]      # pior e mais cara: fora
         self.moves["rare"] += [x[1] for x in sorted(up, key=lambda x: -x[0])[:8]]
-        for _g, mv, f, _t in sorted((x for x in perfect if x[0] > base + 1), key=lambda x: -x[0])[:6]:
-            opts = [mv, Move("perfect", mv.name, "prefix", "Omen of Sinistral Crystallisation"),
-                    Move("perfect", mv.name, "suffix", "Omen of Dextral Crystallisation")]
+        for _g, mv, f, _t in sorted((x for x in perfect if x[0] > base + 1), key=lambda x: -x[0])[:8]:
+            opts = [mv] if mv.name in ALLOYS else [
+                mv, Move("perfect", mv.name, "prefix", "Omen of Sinistral Crystallisation"),
+                Move("perfect", mv.name, "suffix", "Omen of Dextral Crystallisation")]
             self.moves["fix"] += [x for x in opts if x.cost is not None]
 
+        # omen do lorde só entra se algum mod dele render na build (senão empata com o osso puro)
+        ctx = [Affix("prefix", "ctx", model.ctx)] if model.ctx else []
+        lords = {f.lord for f in self.abyss
+                 if model.gain(ctx + [Affix(f.side, f.group, roll(f.tiers[0][1]))]) >= base + GOOD / 2}
+        self.moves["bone"] = [x for x in self.moves["bone"] if x.omen not in LORDS or x.how in lords]
+
     # ---- sorteios
-    def pool(self, st, side=""):
+    def pool(self, st, side="", fams=None):
         have = {a.group for a in st.affs}
         ok = [s for s in ("prefix", "suffix") if side in ("", None, s) and st.free(s) > 0]
-        return [f for f in self.fams if f.side in ok and f.group not in have]
+        return [f for f in (self.fams if fams is None else fams) if f.side in ok and f.group not in have]
 
-    def draw(self, st, min_level, side=""):
-        pool = self.pool(st, side)
+    def draw(self, st, min_level, side="", fams=None):
+        pool = self.pool(st, side, fams)
         if not pool:
             return None
         f = self.rng.choice(pool)
@@ -442,6 +531,10 @@ class Sim:
                 out = [a for a in out if a.side == f.side]
         elif mv.kind == "bone":
             out = [a for a in out if not a.desecrated]
+        elif mv.kind == "forge":           # você escolhe: sai o que rende menos
+            out = [] if any(a.fractured for a in st.affs) else [a for a in out if not a.desecrated]
+            if out:
+                out = [max(out, key=lambda a: self.m.gain([x for x in st.affs if x is not a]))]
         return out
 
     def desecrate(self, st, mv):
@@ -455,11 +548,23 @@ class Sim:
         if not sides:
             return
         s = self.rng.choice(sides)
-        opts = [o for o in (self.draw(st, MIN_LEVEL.get(mv.name.split()[0], 1), s)
-                            for _ in range(6 if mv.how == "echoes" else 3)) if o]
-        if opts:
-            best = max(opts, key=lambda o: self.m.gain(st.affs + [o]))
-            st.affs.append(replace(best, desecrated=True))
+        self.reveal(st, MIN_LEVEL.get(mv.name.split()[0], 1), s, mv.how)
+
+    def reveal(self, st, min_level, side, how=""):
+        """3 opções no Well of Souls, fica a melhor: uma exclusiva do abismo (foi assim nas revelações vistas) e as
+        outras comuns. echoes: se nenhuma for boa, troca as 3 uma vez. Nome do lorde: a do abismo é dele."""
+        now = self.m.gain(st.affs)
+        lord = [f for f in self.abyss if f.lord == how] or self.abyss
+        for again in (how == "echoes", False):
+            opts = [self.draw(st, min_level, side, lord if i == 0 and self.pool(st, side, lord) else None)
+                    for i in range(OPTIONS)]
+            opts = [(self.m.gain(st.affs + [o]), i, o) for i, o in enumerate(opts) if o]
+            if not opts:
+                return
+            g, _i, best = max(opts)
+            if not again or g - now >= GOOD:
+                st.affs.append(replace(best, desecrated=True))
+                return
 
     def step(self, st, mv):
         """Usa uma currency no item; devolve o custo."""
@@ -484,12 +589,17 @@ class Sim:
                 self.add(st, lv, mv.side)
         elif mv.kind == "bone":
             self.desecrate(st, mv)
-        else:                              # perfect / chaos / annul: tira um mod
+        else:                              # perfect / forge / chaos / annul: tira um mod
             out = self.removable(st, mv)
             if out:
-                st.affs.remove(self.rng.choice(out))
+                gone = self.rng.choice(out)
+                st.affs.remove(gone)
                 if mv.kind == "chaos":
                     self.add(st, lv)
+                elif mv.kind == "forge":
+                    a = self.draw(st, lv, gone.side)
+                    if a:
+                        st.affs.append(replace(a, fractured=True))
                 elif mv.kind == "perfect":
                     st.affs.append(self.essence_mod(mv.name))
         c = self.cost.get(mv)
@@ -515,8 +625,8 @@ class Sim:
                 vals.append(self.m.gain(left))
             else:
                 s = State("Rare", left)
-                for _ in range(3):
-                    n = self.draw(s, MIN_LEVEL.get(mv.name, 1))
+                for _ in range(12 if mv.kind == "forge" else 3):
+                    n = self.draw(s, MIN_LEVEL.get(mv.name, 1), a.side if mv.kind == "forge" else "")
                     vals.append(self.m.gain(left + ([n] if n else [])))
         return sum(vals) / len(vals) - now, sum(1 for v in vals if v < now - 1) / len(vals)
 
@@ -677,7 +787,8 @@ def _path(sim, st, plan):
         if plan.exalt and plan.exalt_n:
             add(plan.exalt, " até encher" if plan.exalt_n >= 4 else f", no máximo {plan.exalt_n}x")
     if plan.fix:
-        what = {"perfect": "tira um mod e garante ", "chaos": "troca um mod", "annul": "tira um mod"}[plan.fix.kind]
+        what = {"perfect": "tira um mod e garante ", "chaos": "troca um mod", "annul": "tira um mod",
+                "forge": "marque o pior mod, que vira outro ao acaso (fraturado)"}[plan.fix.kind]
         if plan.fix.kind == "perfect":
             what += _name(None, sim.ess[plan.fix.name][1])
         add(plan.fix, f": {what}" + ("" if full else ", se tiver sobrado mod ruim"))
@@ -782,7 +893,8 @@ def advise(item, profile, gear, calc, check=lambda: None):
     now = m.gain(affs)
     lines = []
     if affs:
-        np_, ns_ = (sum(1 for a in affs if a.side == s) for s in ("prefix", "suffix"))
+        np_, ns_ = (sum(1 for a in affs if a.side == s) + (getattr(item, "unrevealed", None) == s)
+                    for s in ("prefix", "suffix"))
         cap = 1 if item.rarity == "Magic" else 3
         lines.append(("info", f"Prefixos {np_}/{cap} · Sufixos {ns_}/{cap}"))
         for a in affs:
@@ -792,6 +904,8 @@ def advise(item, profile, gear, calc, check=lambda: None):
             guide = any(base_key(k) in wanted for k in _keys(a, m))
             note = pob_calc.summary({}, s) if abs(g) >= 1 else ("o guia pede; o PoB não conta" if guide
                                                               else "não rende nada na sua build")
+            if any(_HALF.search(x) for x in a.lines):
+                note += " em média (dobro disso cercado de inimigos, nada em boss sozinho)"
             lines.append(("good" if g >= 8 else "mid" if g >= 1 or guide else "bad", f"{' / '.join(a.lines)}: {note}"))
 
     summary_now = pob_calc.summary({}, {"base": m.cur, "stats": m.stats(affs)})
@@ -800,7 +914,7 @@ def advise(item, profile, gear, calc, check=lambda: None):
     if not sim.moves["rare"] or not sim.moves["exalt"]:
         return Advice(INFO, "Sem o preço das currencies (poe.ninja) não dá para fazer a conta agora.", lines)
 
-    if st.rarity == "Rare" and not st.open:          # cheio: só dá para trocar mod
+    if st.rarity == "Rare" and not st.open and not getattr(item, "unrevealed", None):          # cheio: só dá para trocar mod
         wins, best = now > MIN_GAIN, None
         for mv in sim.moves["fix"] + ([] if any(a.desecrated for a in affs) else sim.moves["bone"]):
             sim.rng.seed(7)
@@ -816,7 +930,7 @@ def advise(item, profile, gear, calc, check=lambda: None):
             if not wins and r.p >= MIN_CHANCE:
                 head = Advice(GO, f"Última tentativa: {mv.label} ({_ex(mv.cost)})")
                 lines.append(("info", f"Hoje não ganha de {rival} ({place}): {summary_now}."))
-            what = "tira um mod" + (f" e garante {_name(None, sim.ess[mv.name][1])}" if mv.kind == "perfect" else
+            what = "troca o mod que você escolher (o pior) por outro ao acaso" if mv.kind == "forge" else "tira um mod" + (f" e garante {_name(None, sim.ess[mv.name][1])}" if mv.kind == "perfect" else
                                     "" if mv.kind == "annul" else " e põe outro")
             if wins or r.p >= MIN_CHANCE:
                 lines.append(("good" if worse < 0.35 else "mid",
@@ -831,6 +945,8 @@ def advise(item, profile, gear, calc, check=lambda: None):
     if fresh_key not in _cache:
         _cache[fresh_key] = next(iter(sim.search(State("Normal", []), check)), None)
     fresh = _cache[fresh_key]
+    if getattr(item, "unrevealed", None):
+        return _reveal_advice(item, m, sim, st, fresh, f"{rival} ({place})", wanted, lines, check)
     res = [fresh] if st.rarity == "Normal" and fresh else sim.search(st, check)
     if not res:
         return Advice(INFO, "Sem o preço das currencies (poe.ninja) não dá para fazer a conta agora.", lines)
@@ -868,6 +984,8 @@ def advise(item, profile, gear, calc, check=lambda: None):
         lines.append(("good", f"{_pct(top.p)} de chance de acerto; acertando, em média {avg}. Até o fim ≈ {_ex(top.cost)}."))
         lines.append(("info", "Melhor caminho entre todas as currencies:"))
         lines += [("good" if i == 0 else "mid", "   " + s) for i, s in enumerate(_path(sim, st, top.plan if top.fixed >= 0.05 else _with(top.plan, "fix", None)))]
+        if top.plan.bone and top.plan.bone.how != "echoes" and not any(a.desecrated for a in st.affs):
+            lines += _echoes_note(sim, st, top.plan, fresh)
         if st.rarity != "Normal":
             lines.append(("info", f"Para comparar: {again}."))
         lines += _hopes(m, sim, st, mv, wanted)
@@ -876,6 +994,99 @@ def advise(item, profile, gear, calc, check=lambda: None):
     head.lines = lines + tail
     if st.rarity == "Normal":
         head.lines += _better_bases(item, m, gear, wanted) + _ilvl_note(item, m)
+    return head
+
+
+def _echoes_note(sim, st, plan, fresh, hidden=None):
+    """Vale usar o omen que dá um reroll das opções do Well of Souls? hidden = lado do mod já escondido no item."""
+    cost = price(ECHOES)
+    if cost is None:
+        return []
+
+    def play(echoes):
+        sim.rng.seed(7)
+        good = worth = 0.0
+        n = SAMPLES
+        for _ in range(n):
+            s = st.copy()
+            if hidden is None:
+                sim.play(s, _with(plan, "bone", replace(plan.bone, omen=ECHOES, side="", how="echoes") if echoes
+                                  else plan.bone))
+            else:
+                sides = [x for x in ("prefix", "suffix") if hidden in (x, "?") and s.free(x)]
+                if sides:
+                    before = sim.m.gain(s.affs)
+                    sim.reveal(s, 1, sim.rng.choice(sides), "echoes" if echoes else "")
+                    good += sim.m.gain(s.affs) - before >= GOOD
+                sim.play(s, plan)
+            worth += max(0.0, sim.m.gain(s.affs))
+        return good / n, worth / n
+    (g0, w0), (g1, w1) = play(False), play(True)
+    ok = EX_PER_GAIN * (w1 - w0) >= cost
+    odds = f"a chance de vir um mod bom vai de {_pct(g0)} para {_pct(g1)}" if hidden is not None else \
+        f"em média o item sai {max(0.0, w1 - w0):.0f}% melhor"
+    txt = f"{ECHOES} ({_ex(cost)}) dá um reroll das opções: {odds}. "
+    if ok:
+        return [("good", txt + "Vale: ative antes de revelar.")]
+    n = int(cost / fresh.per) if fresh and fresh.p and fresh.per else 0
+    return [("mid", txt + ("Não compensa: com esse valor dá para fazer do zero "
+                           f"≈ {n} que ganham da sua." if n >= 2 else "Não compensa pelo preço."))]
+
+
+def _reveal_advice(item, m, sim, st, fresh, rival, wanted, lines, check):
+    """Osso já usado e mod escondido: o que escolher no Well of Souls."""
+    side = item.unrevealed if item.unrevealed in ("prefix", "suffix") else ""
+    pool = sim.pool(st, side, sim.fams + sim.abyss)
+    base = m.stats(st.affs)
+    rows, cond = [], []
+
+    def val(a):
+        s = {"base": base, "stats": m.stats(st.affs + [a])}
+        return pob_calc.gain({"base": base}, s), pob_calc.summary({"base": base}, s)
+    for f in pool:
+        top = Affix(f.side, f.group, roll(f.tiers[0][1], 1.0))
+        g, txt = val(top)
+        low = val(Affix(f.side, f.group, roll(f.tiers[-1][1], 0.0)))[0]
+        half = any(_HALF.search(x) for x in top.lines)
+        if g >= 1:
+            if half:
+                full = m._unit([_HALF.sub("", x) for x in top.lines])[1]
+                txt = f"DPS {(full - 1) * 100:+.0f}% cercado de inimigos, nada em boss sozinho"
+            rows.append((g, low, txt, f))
+        elif any(_COND.search(x) for x in top.lines):
+            check()
+            u = m._unit([_COND.sub("", x) for x in top.lines])
+            if u[1] >= 1 + GOOD / 100:
+                cond.append((u[1], f))
+    rows.sort(key=lambda r: -r[0])
+    good = [r for r in rows if r[0] >= GOOD]
+    cond.sort(key=lambda c: -c[0])
+    head = Advice(GO, "Revele no Well of Souls e escolha nesta ordem:" if good else
+                  "Revele no Well of Souls: nenhum mod possível rende muito na sua build")
+    out = []
+    for g, low, txt, f in good[:6]:
+        weak = "" if _COND.search(f.tiers[0][1][0]) else "bom em qualquer tier" if low >= GOOD else "só com número alto" if len(f.tiers) > 1 else ""
+        out.append(("good", f"   {_name(f)}: {txt}" + (f" ({weak})" if weak else "")))
+    for x, f in cond[:3]:
+        c = _COND.search(f.tiers[0][1][0]).group(1).lower()
+        when = next((pt for k, pt in _WHEN if k in c), "com a condição ativa")
+        out.append(("mid", f"   {_name(f)}: DPS {(x - 1) * 100:+.0f}%, mas só {when}"))
+    known = {id(r[3]) for r in good} | {id(f) for _x, f in cond}
+    guide = [f for f in pool if id(f) not in known and f_wanted(f, wanted)]
+    if guide:
+        out.append(("mid", "   O guia também pede: " + "; ".join(_name(f) for f in guide[:3])))
+    bad = [f for f in pool if id(f) not in known and f not in guide and not any(r[3] is f for r in rows)]
+    if bad:
+        out.append(("bad", "   Não rendem: " + "; ".join(_name(f) for f in bad[:4]) + ("…" if len(bad) > 4 else "")))
+    check()
+    res = sim.search(st, check)
+    plan = _with(res[0].plan, "bone", None) if res else None
+    if plan:
+        out += _echoes_note(sim, st, plan, fresh, hidden=side or "?")
+        if plan.exalt and plan.exalt_n:
+            out.append(("info", f"Depois de revelar: {plan.exalt.label} ({_ex(plan.exalt.cost)}) até encher. "
+                                "Copie o item de novo para refazer a conta."))
+    head.lines = lines[:1] + out + [("info", f"Comparado com {rival}. Chances estimadas: o jogo não publica o peso dos mods.")]
     return head
 
 
