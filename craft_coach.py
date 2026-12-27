@@ -9,7 +9,7 @@ O jogo não publica o peso dos mods: a conta supõe a mesma chance para cada fam
 """
 import random
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import craft
 import evaluator
@@ -21,15 +21,20 @@ from build_loader import defence_types, def_names
 from modtext import base_key
 
 GO, STOP, DONE, INFO = "good", "bad", "good", "mid"
-SAMPLES = 1500
+SAMPLES = 1000
+EX_PER_GAIN = 2.0                     # quanto vale pagar por cada ponto de ganho a mais no item pronto
 MIN_CHANCE = 0.05                     # menos que isso não vale nem com currency barata
 MIN_GAIN = 3
 # nível mínimo de mod de cada orb (poe2db, dezembro de 2026)
 MIN_LEVEL = {"Greater Orb of Transmutation": 44, "Perfect Orb of Transmutation": 70,
              "Greater Orb of Augmentation": 44, "Perfect Orb of Augmentation": 70,
-             "Greater Regal Orb": 35, "Perfect Regal Orb": 50, "Greater Exalted Orb": 35}
+             "Greater Regal Orb": 35, "Perfect Regal Orb": 50, "Greater Exalted Orb": 35, "Perfect Exalted Orb": 50,
+             "Greater Chaos Orb": 35, "Perfect Chaos Orb": 50, "Ancient": 40}
 BONE = {"Weapon": "Preserved Jawbone", "Quiver": "Preserved Jawbone", "Ring": "Preserved Collarbone",
         "Amulet": "Preserved Collarbone", "Belt": "Preserved Collarbone"}         # o resto (armadura): Rib
+SWAP_ESSENCES = ("Essence of Hysteria", "Essence of Delirium", "Essence of Horror", "Essence of Insanity",
+                 "Essence of the Abyss", "Essence of the Breach", "Essence of the Sanguar", "Bloodbound Essence")
+_VALUES = (0.1, 0.3, 0.5, 0.7, 0.9)
 _NO_QUALITY = ("Rings", "Amulets", "Belts")
 _STATS = ("dps", "life", "es", "ehp", "fire", "cold", "lightning", "chaos", "mana", "spirit")
 _RANGE = re.compile(r"\((-?[\d.]+)-(-?[\d.]+)\)")
@@ -91,6 +96,8 @@ class Affix:
     lines: list
     desecrated: bool = False
     fractured: bool = False
+    level: int = 1                # nível do mod (para o Omen of Whittling)
+    eff: tuple = field(default=None, repr=False, compare=False)       # efeito já calculado (Model.effect)
 
 
 def affixes(item):
@@ -134,7 +141,40 @@ class Model:
         self.implicits = [m.text for m in item.mods if m.kind == "implicit"]
         self.empty = self.ask([])
         self.cur = self._base
+        self.essences = self._essences()
         self._measure()
+        ctx = [Affix("prefix", "ctx", self.ctx)] if self.ctx else []
+        rank = sorted(((self.gain(ctx + [Affix(f.side, f.group, roll(f.tiers[0][1], 1.0))]), i, f)
+                       for i, f in enumerate(self.fam.values())), key=lambda x: (-x[0], x[1]))
+        self.top = {s: [Affix(f.side, f.group, roll(f.tiers[0][1], 1.0)) for _g, _i, f in rank if f.side == s][:6]
+                    for s in ("prefix", "suffix")}
+
+    def _essences(self):
+        """[(nome, "up" mágico→raro / "swap" troca um mod do raro, Family, textos)] das essências desta base."""
+        src = mod_tiers.POB_DATA / "Essence.lua"
+        typ = (craft.all_bases().get(self.base) or {}).get("type", "")
+        self.extra = {}                    # mods que só a essência dá
+        if not src.exists() or not typ:
+            return []
+        by_id, out = {e["id"]: e for e in mod_tiers.mods()}, []
+        for name, mods in re.findall(r'name = "([^"]+)".*?mods = \{([^}]*)\}', src.read_text(encoding="utf-8", errors="ignore")):
+            mid = re.search(r'\["' + re.escape(typ) + r'"\] = "([^"]+)"', mods)
+            e = by_id.get(mid.group(1)) if mid else None
+            if not e or not e.get("texts") or e["type"] not in ("prefix", "suffix"):
+                continue
+            key = (e["type"], e["group"])
+            f = self.fam.get(key) or self.extra.get(key)
+            if f is None:
+                f = self.extra[key] = Family(*key, [(e["level"], e["texts"])], {base_key(k) for k in e["keys"]})
+            out.append((name, "swap" if name.startswith("Perfect ") or name in SWAP_ESSENCES else "up", f, e["texts"]))
+        return out
+
+    def learn(self, affs):
+        """Mede os mods do item que não estão entre os possíveis da base (essência antiga, liga passada...)."""
+        for a in affs:
+            rest = [x for x in a.lines if not self._damage(x)]
+            if rest and (a.side, a.group) not in self.unit:
+                self.unit[(a.side, a.group)] = self._unit(rest)
 
     def text(self, lines, base=None, implicits=None):
         out = [f"Item Class: {self.cls}", "Rarity: Rare", "Teste Craft", base or self.base, "--------"]
@@ -170,15 +210,16 @@ class Model:
         self.ctx = ["130% increased Physical Damage", "Adds 25 to 40 Physical Damage"] if self.pbase > 0 else []
         ref = self.ask(self.ctx) if self.ctx else self.empty
         self.unit = {}                # família -> (valor medido, fator de DPS, {stat: soma})
-        for key, f in self.fam.items():
-            lines = roll(f.tiers[0][1])
-            rest = [x for x in lines if not self._damage(x)]
-            if not rest:
-                continue
-            got = self.ask(self.ctx + rest)
-            add = {k: got[k] - ref[k] for k in _STATS if k != "dps" and abs(got[k] - ref[k]) > 0.01}
-            mult = got["dps"] / ref["dps"] if ref["dps"] > 0 else 1.0
-            self.unit[key] = (self._size(rest), mult, add)
+        self.ref = ref
+        for key, f in [*self.fam.items(), *self.extra.items()]:
+            rest = [x for x in roll(f.tiers[0][1]) if not self._damage(x)]
+            if rest:
+                self.unit[key] = self._unit(rest)
+
+    def _unit(self, rest):
+        got, ref = self.ask(self.ctx + rest), self.ref
+        add = {k: got[k] - ref[k] for k in _STATS if k != "dps" and abs(got[k] - ref[k]) > 0.01}
+        return self._size(rest), got["dps"] / ref["dps"] if ref["dps"] > 0 else 1.0, add
 
     def _damage(self, line):
         """(tipo, valor) das linhas que somam direto no dano da arma; None para as outras."""
@@ -203,26 +244,38 @@ class Model:
         inc = flat = ele = 0.0
         mult = 1.0
         for a in affs:
-            rest = []
-            for ln in a.lines:
-                d = self._damage(ln)
-                if d is None:
-                    rest.append(ln)
-                elif d[0] == "pinc":
-                    inc += d[1]
-                elif d[0] == "physical":
-                    flat += d[1]
-                else:
-                    ele += d[1] * self.ele[d[0]]
-            u = self.unit.get((a.side, a.group))
-            if rest and u and u[0]:
-                r = min(1.5, self._size(rest) / u[0])
-                mult *= max(0.05, u[1]) ** r
-                for k, v in u[2].items():
-                    out[k] += v * r
+            i, f, e, m, add = a.eff or self.effect(a)
+            inc += i
+            flat += f
+            ele += e
+            mult *= m
+            for k, v in add:
+                out[k] += v
         fixed = self.empty["dps"] - self.pbase
         out["dps"] = max(0.0, fixed + (self.pbase + self.pflat * flat) * (1 + inc) + ele) * mult
         return out
+
+    def effect(self, a):
+        """(físico %, físico fixo, elemental em DPS, multiplicador, somas nos outros stats) do mod; guardado nele."""
+        inc = flat = ele = 0.0
+        mult, add, rest = 1.0, (), []
+        for ln in a.lines:
+            d = self._damage(ln)
+            if d is None:
+                rest.append(ln)
+            elif d[0] == "pinc":
+                inc += d[1]
+            elif d[0] == "physical":
+                flat += d[1]
+            else:
+                ele += d[1] * self.ele[d[0]]
+        u = self.unit.get((a.side, a.group))
+        if rest and u and u[0]:
+            r = min(1.5, self._size(rest) / u[0])
+            mult = max(0.05, u[1]) ** r
+            add = tuple((k, v * r) for k, v in u[2].items())
+        a.eff = (inc, flat, ele, mult, add)
+        return a.eff
 
     def gain(self, affs):
         s = {"base": self.cur, "stats": self.stats(affs)}
@@ -237,7 +290,7 @@ class Model:
         return pob_calc.gain({"base": a}, s), pob_calc.summary({"base": a}, s)
 
 
-# ---------------------------------------------------------------- simulação
+# ---------------------------------------------------------------- currencies de craft
 @dataclass
 class State:
     rarity: str
@@ -251,161 +304,384 @@ class State:
     def open(self):
         return self.free("prefix") + self.free("suffix")
 
+    def copy(self):
+        return State(self.rarity, list(self.affs))
+
+
+@dataclass(frozen=True)
+class Move:
+    """Uma currency (com o omen, se tiver) usada no item."""
+    kind: str                     # trans / alch / aug / regal / ess / exalt / bone / perfect / chaos / annul
+    name: str
+    side: str = ""                # lado forçado pelo omen
+    omen: str = ""
+    how: str = ""                 # greater (2 mods) / echoes / lowest / desecrated
+
+    @property
+    def cost(self):
+        c, o = price(self.name), price(self.omen) if self.omen else 0.0
+        return None if c is None or o is None else c + o
+
+    @property
+    def label(self):
+        t = (self.omen + " + " if self.omen else "") + self.name
+        return t + " no Well of Souls" if self.kind == "bone" else t
+
+
+def _moves(slot, ilvl):
+    """Todas as currencies que mexem nos mods deste tipo de item, por etapa, só as que têm preço."""
+    both = lambda a, b: ((a, "prefix"), (b, "suffix"))
+    bone = BONE.get(slot, "Preserved Rib").split()[1]
+    bones = [f"Preserved {bone}", f"Ancient {bone}"] + ([f"Gnawed {bone}"] if ilvl <= 64 else [])
+    ex = ("Exalted Orb", "Greater Exalted Orb", "Perfect Exalted Orb")
+    out = {
+        "start": [Move("trans", n) for n in ("Orb of Transmutation", "Greater Orb of Transmutation",
+                                             "Perfect Orb of Transmutation")] + [Move("alch", "Orb of Alchemy")]
+        + [Move("alch", "Orb of Alchemy", s, o) for o, s in both("Omen of Sinistral Alchemy", "Omen of Dextral Alchemy")],
+        "aug": [Move("aug", n) for n in ("Orb of Augmentation", "Greater Orb of Augmentation",
+                                         "Perfect Orb of Augmentation")],
+        "rare": [Move("regal", n) for n in ("Regal Orb", "Greater Regal Orb", "Perfect Regal Orb")]
+        + [Move("regal", "Greater Regal Orb", s, o) for o, s in both("Omen of Sinistral Coronation",
+                                                                     "Omen of Dextral Coronation")],
+        "exalt": [Move("exalt", n) for n in ex]
+        + [Move("exalt", n, "", "Omen of Greater Exaltation", "greater") for n in ex[1:]]
+        + [Move("exalt", n, s, o) for n in ex[1:] for o, s in both("Omen of Sinistral Exaltation",
+                                                                   "Omen of Dextral Exaltation")],
+        "bone": [Move("bone", n) for n in bones]
+        + [Move("bone", bones[0], s, o) for o, s in both("Omen of Sinistral Necromancy", "Omen of Dextral Necromancy")]
+        + [Move("bone", bones[0], "", "Omen of Abyssal Echoes", "echoes")],
+        "fix": [Move("annul", "Orb of Annulment")]
+        + [Move("annul", "Orb of Annulment", s, o) for o, s in both("Omen of Sinistral Annulment",
+                                                                    "Omen of Dextral Annulment")]
+        + [Move("annul", "Orb of Annulment", "", "Omen of Light", "desecrated")]
+        + [Move("chaos", n) for n in ("Chaos Orb", "Greater Chaos Orb", "Perfect Chaos Orb")]
+        + [Move("chaos", "Greater Chaos Orb", s, o) for o, s in both("Omen of Sinistral Erasure",
+                                                                     "Omen of Dextral Erasure")]
+        + [Move("chaos", "Greater Chaos Orb", "", "Omen of Whittling", "lowest")],
+    }
+    return {k: [m for m in v if m.cost is not None] for k, v in out.items()}
+
+
+@dataclass(frozen=True)
+class Plan:
+    """Um caminho: o que usar em cada etapa do craft."""
+    start: Move = None
+    aug: Move = None              # None = não usa
+    rare: Move = None
+    exalt: Move = None
+    exalt_n: int = 6              # quantos exalted no máximo (0 = para antes de encher)
+    bone: Move = None
+    fix: Move = None              # conserto no fim: tira um mod ruim
+
 
 class Sim:
+    """Simula os caminhos e procura o melhor a partir do estado do item."""
+
     def __init__(self, model, slot, rng):
         self.m, self.rng = model, rng
         self.fams = list(model.fam.values())
-        self.bone = BONE.get(slot, "Preserved Rib")
-        self.allowed = {}
-        self.essences = self._essences()
+        self.moves = _moves(slot, model.ilvl)
+        self.made, self.cost = {}, {}
+        up, perfect = [], []
+        for name, kind, f, texts in model.essences:
+            g = model.gain([Affix("prefix", "ctx", model.ctx), Affix(f.side, f.group, roll(texts))])
+            mv = Move("ess" if kind == "up" else "perfect", name)
+            if mv.cost is not None:
+                (up if kind == "up" else perfect).append((g, mv, f, texts))
+        base = model.gain([Affix("prefix", "ctx", model.ctx)]) if model.ctx else model.gain([])
+        self.ess = {mv.name: (f, texts) for _g, mv, f, texts in up + perfect}
+        up = [x for x in up if x[0] > base + 1]
+        up = [x for x in up if not any(y[0] >= x[0] and y[1].cost < x[1].cost for y in up)]      # pior e mais cara: fora
+        self.moves["rare"] += [x[1] for x in sorted(up, key=lambda x: -x[0])[:8]]
+        for _g, mv, f, _t in sorted((x for x in perfect if x[0] > base + 1), key=lambda x: -x[0])[:6]:
+            opts = [mv, Move("perfect", mv.name, "prefix", "Omen of Sinistral Crystallisation"),
+                    Move("perfect", mv.name, "suffix", "Omen of Dextral Crystallisation")]
+            self.moves["fix"] += [x for x in opts if x.cost is not None]
 
-    def _essences(self):
-        """Greater Essences que dão um mod útil nesta base: [(custo, nome, Family, textos)], a de maior ganho antes."""
-        src = mod_tiers.POB_DATA / "Essence.lua"
-        typ = (craft.all_bases().get(self.m.base) or {}).get("type", "")
-        if not src.exists() or not typ:
-            return []
-        by_id, out = {e["id"]: e for e in mod_tiers.mods()}, []
-        for name, mods in re.findall(r'name = "(Greater Essence[^"]+)".*?mods = \{([^}]*)\}',
-                                     src.read_text(encoding="utf-8", errors="ignore")):
-            mid = re.search(r'\["' + re.escape(typ) + r'"\] = "([^"]+)"', mods)
-            e = by_id.get(mid.group(1)) if mid else None
-            cost = price(name)
-            if not e or cost is None or not e.get("texts") or (e["type"], e["group"]) not in self.m.fam:
-                continue
-            f = self.m.fam[(e["type"], e["group"])]
-            g = self.m.gain([Affix("prefix", "ctx", self.m.ctx), Affix(f.side, f.group, roll(e["texts"]))])
-            out.append((g, cost, name, f, e["texts"]))
-        out.sort(key=lambda x: -x[0])
-        return [x[1:] for x in out]
-
-    def essence_for(self, st):
+    # ---- sorteios
+    def pool(self, st, side=""):
         have = {a.group for a in st.affs}
-        cap = 3
-        for cost, name, f, texts in self.essences:
-            if f.group not in have and sum(1 for a in st.affs if a.side == f.side) < cap:
-                return cost, name, f, texts
-        return None
-
-    def pool(self, st, side=None):
-        have = {a.group for a in st.affs}
-        ok = {s for s in ("prefix", "suffix") if (side in (None, s)) and st.free(s) > 0}
+        ok = [s for s in ("prefix", "suffix") if side in ("", None, s) and st.free(s) > 0]
         return [f for f in self.fams if f.side in ok and f.group not in have]
 
-    def draw(self, st, min_level, side=None):
+    def draw(self, st, min_level, side=""):
         pool = self.pool(st, side)
         if not pool:
             return None
         f = self.rng.choice(pool)
         k = (f.side, f.group, min_level)
-        if k not in self.allowed:
-            self.allowed[k] = f.allowed(min_level)
-        return Affix(f.side, f.group, roll(self.rng.choice(self.allowed[k])[1], self.rng.random()))
+        if k not in self.made:             # os mods são criados uma vez (5 valores por tier) e reaproveitados
+            self.made[k] = [[Affix(f.side, f.group, roll(texts, v), level=lv) for v in _VALUES]
+                            for lv, texts in f.allowed(min_level)]
+        return self.rng.choice(self.rng.choice(self.made[k]))
 
-    def add(self, st, min_level, side=None):
+    def essence_mod(self, name):
+        if name not in self.made:
+            f, texts = self.ess[name]
+            self.made[name] = [Affix(f.side, f.group, roll(texts, v), level=f.tiers[0][0]) for v in _VALUES]
+        return self.rng.choice(self.made[name])
+
+    def add(self, st, min_level, side=""):
         a = self.draw(st, min_level, side)
         if a:
             st.affs.append(a)
 
-    def desecrate(self, st, side=None):
-        """Osso + Well of Souls: três opções do mesmo lado, fica a melhor."""
-        sides = [s for s in ("prefix", "suffix") if st.free(s) and side in (None, s)]
+    def removable(self, st, mv):
+        """Mods que esta currency pode tirar."""
+        out = [a for a in st.affs if not a.fractured and mv.side in ("", a.side)]
+        if mv.how == "desecrated":
+            out = [a for a in out if a.desecrated]
+        elif mv.how == "lowest" and out:
+            low = min(a.level for a in out)
+            out = [a for a in out if a.level == low]
+        if mv.kind == "perfect":           # precisa sobrar lugar para o mod garantido
+            f = self.ess[mv.name][0]
+            if any(a.group == f.group for a in st.affs):
+                return []
+            if not st.free(f.side):
+                out = [a for a in out if a.side == f.side]
+        elif mv.kind == "bone":
+            out = [a for a in out if not a.desecrated]
+        return out
+
+    def desecrate(self, st, mv):
+        """Osso + Well of Souls: opções do mesmo lado, fica a melhor. Item cheio perde um mod ao acaso."""
+        if not st.open:
+            out = self.removable(st, mv)
+            if not out:
+                return
+            st.affs.remove(self.rng.choice(out))
+        sides = [s for s in ("prefix", "suffix") if st.free(s) and mv.side in ("", s)]
         if not sides:
             return
         s = self.rng.choice(sides)
-        opts = [o for o in (self.draw(st, 1, s) for _ in range(3)) if o]
+        opts = [o for o in (self.draw(st, MIN_LEVEL.get(mv.name.split()[0], 1), s)
+                            for _ in range(6 if mv.how == "echoes" else 3)) if o]
         if opts:
             best = max(opts, key=lambda o: self.m.gain(st.affs + [o]))
-            best.desecrated = True
-            st.affs.append(best)
+            st.affs.append(replace(best, desecrated=True))
 
-    def step(self, st, name, side=None):
-        """Aplica uma currency; devolve o custo."""
-        if "Transmutation" in name:
+    def step(self, st, mv):
+        """Usa uma currency no item; devolve o custo."""
+        lv = MIN_LEVEL.get(mv.name, 1)
+        if mv.kind == "trans":
             st.rarity = "Magic"
-            self.add(st, MIN_LEVEL[name])
-        elif "Augmentation" in name:
-            self.add(st, MIN_LEVEL[name])
-        elif "Regal" in name:
+            self.add(st, lv)
+        elif mv.kind == "alch":
             st.rarity = "Rare"
-            self.add(st, MIN_LEVEL[name])
-        elif name.startswith("Greater Essence"):
+            for i in range(4):
+                self.add(st, 1, mv.side if i < 3 else "")
+        elif mv.kind == "aug":
+            self.add(st, lv)
+        elif mv.kind == "regal":
             st.rarity = "Rare"
-            _c, _n, f, texts = next(x for x in self.essences if x[1] == name)
-            st.affs.append(Affix(f.side, f.group, roll(texts, self.rng.random())))
-        elif "Exalted" in name:
-            self.add(st, MIN_LEVEL[name], side)
-        else:
-            self.desecrate(st, side)
-        return price(name) or 0.0
+            self.add(st, lv, mv.side)
+        elif mv.kind == "ess":
+            st.rarity = "Rare"
+            st.affs.append(self.essence_mod(mv.name))
+        elif mv.kind == "exalt":
+            for _ in range(2 if mv.how == "greater" else 1):
+                self.add(st, lv, mv.side)
+        elif mv.kind == "bone":
+            self.desecrate(st, mv)
+        else:                              # perfect / chaos / annul: tira um mod
+            out = self.removable(st, mv)
+            if out:
+                st.affs.remove(self.rng.choice(out))
+                if mv.kind == "chaos":
+                    self.add(st, lv)
+                elif mv.kind == "perfect":
+                    st.affs.append(self.essence_mod(mv.name))
+        c = self.cost.get(mv)
+        if c is None:
+            c = self.cost[mv] = mv.cost
+        return c
 
-    def finish(self, st):
-        """Termina do jeito barato e devolve o custo."""
-        cost = 0.0
-        while st.rarity != "Rare" or st.open:
-            if st.rarity == "Normal":
-                cost += self.step(st, "Greater Orb of Transmutation")
-            elif st.rarity == "Magic" and st.open:
-                cost += self.step(st, "Greater Orb of Augmentation")
-            elif st.rarity == "Magic":
-                e = self.essence_for(st)
-                cost += self.step(st, e[1] if e else "Greater Regal Orb")
-            elif not any(a.desecrated for a in st.affs) and price(self.bone) is not None:
-                cost += self.step(st, self.bone)
+    def ess_ok(self, st, mv):
+        f = self.ess[mv.name][0]
+        return f.group not in {a.group for a in st.affs} and sum(1 for a in st.affs if a.side == f.side) < 3
+
+    def fix_worth(self, st, mv):
+        """Ganho médio de usar este conserto agora, e a chance de piorar."""
+        out = self.removable(st, mv)
+        if not out:
+            return 0.0, 0.0
+        now, vals = self.m.gain(st.affs), []
+        for a in out:
+            left = [x for x in st.affs if x is not a]
+            if mv.kind == "perfect":
+                vals.append(self.m.gain(left + [self.essence_mod(mv.name)]))
+            elif mv.kind == "annul":
+                vals.append(self.m.gain(left))
             else:
-                before = len(st.affs)
-                cost += self.step(st, "Greater Exalted Orb")
-                if len(st.affs) == before:
-                    break
+                s = State("Rare", left)
+                for _ in range(3):
+                    n = self.draw(s, MIN_LEVEL.get(mv.name, 1))
+                    vals.append(self.m.gain(left + ([n] if n else [])))
+        return sum(vals) / len(vals) - now, sum(1 for v in vals if v < now - 1) / len(vals)
+
+    def next(self, st, plan, used):
+        """Próxima currency do plano neste item (None = pronto)."""
+        if st.rarity == "Normal":
+            return plan.start
+        if st.rarity == "Magic":
+            if st.open and plan.aug and "aug" not in used:
+                return plan.aug
+            if plan.rare and (plan.rare.kind != "ess" or self.ess_ok(st, plan.rare)):
+                return plan.rare
+            return next((m for m in self.moves["rare"] if m.kind == "regal"), None)
+        if st.open:
+            if plan.bone and "bone" not in used and not any(a.desecrated for a in st.affs) \
+                    and (not plan.bone.side or st.free(plan.bone.side)):
+                return plan.bone
+            if plan.exalt and used.count("exalt") < plan.exalt_n:
+                x = plan.exalt
+                if x.side and not st.free(x.side) or x.how == "greater" and st.open < 2:
+                    return Move("exalt", x.name)
+                return x
+        if plan.fix and "fix" not in used and self.fix_worth(st, plan.fix)[0] > plan.fix.cost / EX_PER_GAIN:
+            return plan.fix
+        return None
+
+    def play(self, st, plan):
+        """Um craft inteiro com o plano; devolve o custo."""
+        used, cost = [], 0.0
+        self.used = used
+        for _ in range(14):
+            mv = self.next(st, plan, used)
+            if mv is None:
+                break
+            cost += self.step(st, mv)
+            used.append("fix" if mv is plan.fix else mv.kind)
+            # nem com os melhores mods nos lugares que faltam ganharia: larga (só com o item já raro)
+            if st.rarity == "Rare" and not plan.fix and self.hopeless(st):
+                break
         return cost
 
-    def run(self, st, moves, n=SAMPLES):
-        """(chance de acerto, custo médio até o fim, personagem médio nos acertos)."""
-        self.rng.seed(7)                   # mesma sorte para todas as opções: a comparação fica justa e estável
-        wins, total, acc = 0, 0.0, dict.fromkeys(_STATS, 0.0)
+    def hopeless(self, st):
+        have = {a.group for a in st.affs}
+        extra = []
+        for side in ("prefix", "suffix"):
+            extra += [x for x in self.m.top[side] if x.group not in have][:st.free(side)]
+        return self.m.gain(st.affs + extra) <= MIN_GAIN
+
+    def run(self, st, plan, n=SAMPLES):
+        """Result do plano: chance de acerto, custo médio e personagem médio nos acertos."""
+        self.rng.seed(7)                   # mesma sorte para todos os planos: a comparação fica justa e estável
+        wins, total, acc, worth, fixed = 0, 0.0, dict.fromkeys(_STATS, 0.0), 0.0, 0
         for _ in range(n):
-            s = State(st.rarity, list(st.affs))
-            c = sum(self.step(s, name, side) for name, side, _omen in moves)
-            c += sum(price(o) or 0.0 for _n, _s, o in moves if o) + self.finish(s)
-            total += c
+            s = st.copy()
+            total += self.play(s, plan)
+            fixed += "fix" in self.used
             after = self.m.stats(s.affs)
-            if pob_calc.gain({"base": self.m.cur}, {"base": self.m.cur, "stats": after}) > MIN_GAIN:
+            g = pob_calc.gain({"base": self.m.cur}, {"base": self.m.cur, "stats": after})
+            if g > MIN_GAIN:
                 wins += 1
+                worth += g
                 for k in _STATS:
                     acc[k] += after[k]
-        return wins / n, total / n, {k: v / wins for k, v in acc.items()} if wins else None
+        return Result(plan, wins / n, total / n, {k: v / wins for k, v in acc.items()} if wins else None,
+                      worth / wins if wins else 0.0, fixed / n)
 
-    def options(self, st):
-        """Próximos passos possíveis: [(texto, [(currency, lado, omen)], custo do passo)]."""
-        out = []
+    # ---- procura do melhor caminho
+    def search(self, st, check=lambda: None):
+        """Testa as currencies de cada etapa e refina as melhores combinações; [Result] do melhor para o pior."""
+        mv = self.moves
+        pick = lambda stage, name: next((m for m in mv[stage] if m.name == name and not m.omen), None)
+        plan = Plan(start=pick("start", "Greater Orb of Transmutation") or next(iter(mv["start"]), None),
+                    aug=pick("aug", "Greater Orb of Augmentation"),
+                    rare=pick("rare", "Greater Regal Orb") or next(iter(mv["rare"]), None),
+                    exalt=pick("exalt", "Greater Exalted Orb") or next(iter(mv["exalt"]), None),
+                    bone=next(iter(mv["bone"]), None))
+        if st.rarity == "Normal" and not plan.start or st.rarity != "Rare" and not plan.rare:
+            return []
+        seen = {}
 
-        def opt(label, *moves):
-            costs = [price(m[0]) for m in moves] + [price(m[2]) for m in moves if m[2]]
-            if all(c is not None for c in costs):
-                out.append((label, list(moves), sum(costs)))
+        def score(p, n=140):
+            check()
+            if p not in seen:
+                seen[p] = self.run(st, p, n)
+            return seen[p]
+        stages = [("rare", mv["rare"])] if st.rarity != "Rare" else []
+        stages += [("bone", [None] + mv["bone"]), ("exalt", mv["exalt"]), ("exalt_n", [0, 1, 2, 3, 6]),
+                   ("fix", [None] + mv["fix"])]
+        if st.rarity != "Rare" and st.free("prefix") + st.free("suffix"):
+            stages.append(("aug", [None] + mv["aug"]))
         if st.rarity == "Normal":
-            for q in ("Greater", "Perfect"):
-                opt(f"{q} Orb of Transmutation", (f"{q} Orb of Transmutation", None, None))
-        elif st.rarity == "Magic":
-            if st.open:
-                for q in ("Greater", "Perfect"):
-                    opt(f"{q} Orb of Augmentation", (f"{q} Orb of Augmentation", None, None))
-            e = self.essence_for(st)
-            if e:
-                opt(e[1], (e[1], None, None))
-            opt("Greater Regal Orb", ("Greater Regal Orb", None, None))
-        elif st.open:
-            both = st.free("prefix") and st.free("suffix")
-            opt("Greater Exalted Orb", ("Greater Exalted Orb", None, None))
-            if both:
-                opt("Omen of Sinistral Exaltation + Greater Exalted Orb (vem prefixo)",
-                    ("Greater Exalted Orb", "prefix", "Omen of Sinistral Exaltation"))
-                opt("Omen of Dextral Exaltation + Greater Exalted Orb (vem sufixo)",
-                    ("Greater Exalted Orb", "suffix", "Omen of Dextral Exaltation"))
-            if not any(a.desecrated for a in st.affs):
-                opt(f"{self.bone} + Well of Souls", (self.bone, None, None))
-        return out
+            stages.append(("start", mv["start"]))
+        beam = [score(plan)]
+        for _round in range(2):
+            for attr, opts in stages:
+                cand = {r.plan: r for r in beam}
+                for r in beam[:2]:
+                    for o in opts:
+                        p = _with(r.plan, attr, o)
+                        cand[p] = score(p)
+                beam = _rank(list(cand.values()))[:3]
+        final = [self.run(st, r.plan, SAMPLES) for r in beam]
+        return _rank(final)
+
+    def first(self, st, plan):
+        """O que usar agora neste item, seguindo o plano."""
+        self.rng.seed(7)
+        return self.next(st, plan, [])
+
+
+@dataclass
+class Result:
+    plan: Plan
+    p: float                      # chance de acerto
+    cost: float                   # custo médio até o fim
+    stats: dict                   # personagem médio nos acertos
+    worth: float                  # ganho médio nos acertos
+    fixed: float = 1.0            # em quantos dos crafts o conserto do fim foi usado
+
+    @property
+    def per(self):
+        return self.cost / self.p if self.p else float("inf")
+
+
+def _with(plan, attr, val):
+    return Plan(**{**{k: getattr(plan, k) for k in plan.__dataclass_fields__}, attr: val})
+
+
+def _rank(res):
+    """O mais barato por acerto primeiro, a não ser que pagar um pouco mais deixe o item bem melhor."""
+    if not res:
+        return []
+    first = min(res, key=lambda r: (r.per, r.cost))
+    ok = lambda r: r is first or (r.p and r.p >= first.p - 0.03
+                                  and r.per - first.per <= EX_PER_GAIN * (r.worth - first.worth))
+    net = lambda r: EX_PER_GAIN * r.worth - r.per if r.p else float("-inf")
+    return sorted(res, key=lambda r: (not ok(r), -net(r)))
+
+
+def _path(sim, st, plan):
+    """O caminho em passos, do ponto em que o item está."""
+    out = []
+
+    def add(mv, when=""):
+        if mv:
+            out.append(f"{len(out) + 1}. {mv.label} ({_ex(mv.cost)}){when}")
+    if st.rarity == "Normal":
+        add(plan.start)
+    alch = st.rarity == "Normal" and plan.start.kind == "alch"
+    if st.rarity != "Rare" and not alch:
+        if plan.aug and (st.rarity == "Normal" or st.open):
+            add(plan.aug)
+        add(plan.rare, ", que garante " + _name(None, sim.ess[plan.rare.name][1]) if plan.rare.kind == "ess" else "")
+    full = st.rarity == "Rare" and not st.open
+    if not full:
+        if plan.bone and not any(a.desecrated for a in st.affs):
+            add(plan.bone, ": fique com a melhor das opções")
+        if plan.exalt and plan.exalt_n:
+            add(plan.exalt, " até encher" if plan.exalt_n >= 4 else f", no máximo {plan.exalt_n}x")
+    if plan.fix:
+        what = {"perfect": "tira um mod e garante ", "chaos": "troca um mod", "annul": "tira um mod"}[plan.fix.kind]
+        if plan.fix.kind == "perfect":
+            what += _name(None, sim.ess[plan.fix.name][1])
+        add(plan.fix, f": {what}" + ("" if full else ", se tiver sobrado mod ruim"))
+    return out
 
 
 # ---------------------------------------------------------------- parecer
@@ -499,6 +775,7 @@ def advise(item, profile, gear, calc, check=lambda: None):
     rival = cur.name or cur.base
 
     affs = affixes(item)
+    m.learn(affs)
     st = State(item.rarity, affs)
     sim = Sim(m, item.slot, random.Random(7))
     wanted = _wanted(profile, item)
@@ -518,67 +795,84 @@ def advise(item, profile, gear, calc, check=lambda: None):
             lines.append(("good" if g >= 8 else "mid" if g >= 1 or guide else "bad", f"{' / '.join(a.lines)}: {note}"))
 
     summary_now = pob_calc.summary({}, {"base": m.cur, "stats": m.stats(affs)})
-    if st.rarity == "Rare" and not st.open:
-        if now > MIN_GAIN:
-            return Advice(DONE, f"Pronta, e ganha de {rival} ({place}): {summary_now}", lines + _finish_note(m))
-        return Advice(STOP, f"Pare: não cabe mais mod e não ganha de {rival} ({place}): {summary_now}",
-                      lines + [("info", "Veja o preço acima antes de se desfazer dela.")])
+    ready = "" if m.cls in _NO_QUALITY else ", já com 20% de qualidade" + (" e a mesma runa" if m.runes else "")
+    tail = [("info", f"Acerto = ganhar de {rival} ({place}){ready}. Chances estimadas: o jogo não publica o peso dos mods.")]
+    if not sim.moves["rare"] or not sim.moves["exalt"]:
+        return Advice(INFO, "Sem o preço das currencies (poe.ninja) não dá para fazer a conta agora.", lines)
+
+    if st.rarity == "Rare" and not st.open:          # cheio: só dá para trocar mod
+        wins, best = now > MIN_GAIN, None
+        for mv in sim.moves["fix"] + ([] if any(a.desecrated for a in affs) else sim.moves["bone"]):
+            sim.rng.seed(7)
+            g, worse = sim.fix_worth(st, mv)
+            net = g - mv.cost / EX_PER_GAIN
+            if net > 0 and (best is None or net > best[0]):
+                best = (net, mv, g, worse)
+        head = Advice(DONE, f"Pronta, e ganha de {rival} ({place}): {summary_now}") if wins else \
+            Advice(STOP, f"Pare: não cabe mais mod e não ganha de {rival} ({place}): {summary_now}")
+        if best:
+            _n, mv, g, worse = best
+            r = sim.run(st, Plan(exalt=sim.moves["exalt"][0], fix=mv) if mv.kind != "bone" else Plan(fix=mv))
+            if not wins and r.p >= MIN_CHANCE:
+                head = Advice(GO, f"Última tentativa: {mv.label} ({_ex(mv.cost)})")
+                lines.append(("info", f"Hoje não ganha de {rival} ({place}): {summary_now}."))
+            what = "tira um mod" + (f" e garante {_name(None, sim.ess[mv.name][1])}" if mv.kind == "perfect" else
+                                    "" if mv.kind == "annul" else " e põe outro")
+            if wins or r.p >= MIN_CHANCE:
+                lines.append(("good" if worse < 0.35 else "mid",
+                              ("Dá para melhorar: " if wins else "") + f"{mv.label} ({_ex(mv.cost)}) {what}. "
+                              f"Na média melhora; chance de piorar: {_pct(worse)}."))
+        head.lines = lines + (_finish_note(m) if wins else [("info", "Veja o preço acima antes de se desfazer dela.")])
+        return head
 
     # recomeçar numa branca igual: o parâmetro para continuar ou parar
     check()
     fresh_key = ("fresh",) + key
     if fresh_key not in _cache:
-        fs, best = State("Normal", []), None
-        for label, moves, cost in sim.options(fs):
-            p, c, _ = sim.run(fs, moves)
-            r = (c / p if p else float("inf"), label, p, c)
-            best = min(best, r) if best else r
-        _cache[fresh_key] = best
+        _cache[fresh_key] = next(iter(sim.search(State("Normal", []), check)), None)
     fresh = _cache[fresh_key]
-    res = []
-    for label, moves, cost in sim.options(st):
-        check()
-        p, c, top = sim.run(st, moves)
-        res.append((c / p if p else float("inf"), label, moves, cost, p, c, top))
+    res = [fresh] if st.rarity == "Normal" and fresh else sim.search(st, check)
     if not res:
         return Advice(INFO, "Sem o preço das currencies (poe.ninja) não dá para fazer a conta agora.", lines)
-    res.sort(key=lambda r: r[0])
-    per, label, moves, cost, p, total, top = res[0]
-
-    ready = "" if m.cls in _NO_QUALITY else ", já com 20% de qualidade" + (" e a mesma runa" if m.runes else "")
-    tail = [("info", f"Acerto = ganhar de {rival} ({place}){ready}. Chances estimadas: o jogo não publica o peso dos mods.")]
-    if fresh and fresh[2]:
-        again = f"uma branca igual acerta {_pct(fresh[2])}, com ≈ {_ex(fresh[0])} por acerto"
+    top = res[0]
+    mv = sim.first(st, top.plan)
+    if fresh and fresh.p:
+        again = f"uma branca igual acerta {_pct(fresh.p)}, com ≈ {_ex(fresh.per)} por acerto"
     else:
         again = "uma branca igual quase nunca acerta"
-    if now > MIN_GAIN and st.rarity == "Rare":
-        head = Advice(GO, f"Já ganha de {rival} ({place}): {summary_now}")
-        lines.append(("info", f"Ainda cabe {st.open} mod(s). Próximo: {label} ({_ex(cost)}). Mod novo não tira os que já tem."))
-        head.lines = lines + _hopes(m, sim, st, moves, wanted) + tail
+    wins = now > MIN_GAIN and st.rarity == "Rare"
+    if wins and (mv is None or top.worth <= now + 1):
+        return Advice(DONE, f"Já ganha de {rival} ({place}): {summary_now}",
+                      lines + [("info", "Pode parar aqui: o que falta não compensa o preço.")] + _finish_note(m))
+    if mv is None:
+        head = Advice(STOP, f"Pare: o que falta não compensa para ganhar de {rival} ({place})")
+        head.lines = lines + [("info", f"Hoje: {summary_now}. Para comparar: {again}.")] + tail
         return head
-    if p < MIN_CHANCE and (st.rarity == "Normal" or not fresh or fresh[2] < MIN_CHANCE):
-        head = Advice(STOP, f"Não compensa craftar: só {_pct(p)} de chance de ganhar da sua")
-        lines.append(("bad", f"Ganhar de {rival} ({place}) custaria ≈ {_ex(per)}. Compre pronta pelo Scan." if p else
+    if top.p < MIN_CHANCE and (st.rarity == "Normal" or not fresh or fresh.p < MIN_CHANCE):
+        head = Advice(STOP, f"Não compensa craftar: só {_pct(top.p)} de chance de ganhar da sua")
+        lines.append(("bad", f"Ganhar de {rival} ({place}) custaria ≈ {_ex(top.per)}. Compre pronta pelo Scan." if top.p else
                       f"Nenhum final simulado ganhou de {rival} ({place}). Compre pronta pelo Scan."))
-    elif p < MIN_CHANCE:
+    elif top.p < MIN_CHANCE:
         head = Advice(STOP, "Pare aqui: quase sem chance de ganhar da sua")
-        lines.append(("bad", f"Mesmo terminando ({_ex(total)}), {_pct(p)} de chance; {again}."))
-    elif st.rarity != "Normal" and fresh and per > fresh[0] * 1.15:
+        lines.append(("bad", f"Mesmo terminando ({_ex(top.cost)}), {_pct(top.p)} de chance; {again}."))
+    elif st.rarity != "Normal" and not wins and fresh and top.per - EX_PER_GAIN * top.worth > \
+            (fresh.per - EX_PER_GAIN * fresh.worth) + 0.15 * fresh.per:
         head = Advice(STOP, "Pare aqui: sai mais barato começar outra branca")
-        lines.append(("bad", f"Continuar: {_pct(p)} de chance, ≈ {_ex(per)} por acerto. Já {again}."))
+        lines.append(("bad", f"Continuar: {_pct(top.p)} de chance, ≈ {_ex(top.per)} por acerto. Já {again}."))
     else:
-        head = Advice(GO, f"Vale tentar: {label} ({_ex(cost)})")
-        for r in res[:3]:                 # o melhor custo primeiro; os outros para quem quer gastar mais por um final melhor
-            if r[4] < 0.004 or (r is not res[0] and r[0] > 12 * per):
-                continue
-            avg = pob_calc.summary({}, {"base": m.cur, "stats": r[6]})
-            lines.append(("good" if r is res[0] else "info",
-                          f"{r[1]} ({_ex(r[3])}): {_pct(r[4])} de chance de acerto; acertando, em média {avg}. "
-                          f"Até o fim ≈ {_ex(r[5])}."))
+        head = Advice(GO, f"Já ganha da sua. Próximo: {mv.label} ({_ex(mv.cost)})" if wins else
+                      f"Vale tentar: {mv.label} ({_ex(mv.cost)})")
+        if wins:
+            lines.append(("good", f"Hoje já ganha de {rival} ({place}): {summary_now}."))
+        avg = pob_calc.summary({}, {"base": m.cur, "stats": top.stats})
+        lines.append(("good", f"{_pct(top.p)} de chance de acerto; acertando, em média {avg}. Até o fim ≈ {_ex(top.cost)}."))
+        lines.append(("info", "Melhor caminho entre todas as currencies:"))
+        lines += [("good" if i == 0 else "mid", "   " + s) for i, s in enumerate(_path(sim, st, top.plan if top.fixed >= 0.05 else _with(top.plan, "fix", None)))]
         if st.rarity != "Normal":
             lines.append(("info", f"Para comparar: {again}."))
-        lines += _hopes(m, sim, st, moves, wanted)
-        lines.append(("info", f"Se o Scan tiver uma melhor que a sua por menos de {_ex(per)}, compre pronta."))
+        lines += _hopes(m, sim, st, mv, wanted)
+        if not wins:
+            lines.append(("info", f"Se o Scan tiver uma melhor que a sua por menos de {_ex(top.per)}, compre pronta."))
     head.lines = lines + tail
     if st.rarity == "Normal":
         head.lines += _better_bases(item, m, gear, wanted) + _ilvl_note(item, m)
@@ -605,13 +899,12 @@ def _name(f, texts=None):
     return " / ".join(roll(texts or f.tiers[0][1], 1.0))
 
 
-def _hopes(m, sim, st, moves, wanted):
+def _hopes(m, sim, st, mv, wanted):
     """O que torcer para vir no próximo passo."""
-    name, side, _omen = moves[0]
-    if name.startswith("Greater Essence"):
-        return [("info", "A essência garante o mod: " + _name(None, next(x for x in sim.essences if x[1] == name)[3]) + ".")]
-    s = State("Magic" if st.rarity == "Normal" else "Rare" if "Regal" in name else st.rarity, st.affs)
-    pool = sim.pool(s, side)
+    if mv.kind in ("ess", "perfect", "annul"):
+        return []
+    s = State("Magic" if mv.kind == "trans" else "Rare" if mv.kind in ("regal", "alch") else st.rarity, st.affs)
+    pool = sim.pool(s, mv.side)
     vals = sorted(((*m.value((f.side, f.group), st.affs), f) for f in pool), key=lambda x: -x[0])
     good = [v for v in vals if v[0] >= 8]
     guide = [v for v in vals if v[0] < 8 and f_wanted(v[2], wanted)]

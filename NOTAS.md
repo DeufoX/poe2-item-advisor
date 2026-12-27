@@ -1,4 +1,6 @@
-- Botão "⚒ Avaliar craft" na janelinha: diz qual currency usar agora, a chance de o item ganhar do seu, o custo e por quais mods torcer. Depois de cada currency, copie o item de novo e ele responde "Vale tentar" ou "Pare aqui".
-- O avaliador compara a base com as outras do mesmo tipo e mostra o que só rola com item level maior.
-- A base que a sua build pede aparece como "BASE DE CRAFT", e não mais como "SALVAGE".
-- As etapas "Swap" dos guias do Mobalytics aparecem na ordem certa.
+- Novo botão "Link da build…": cole o link do guia e o programa atualiza todas as etapas da build. Se o site só aceitar navegador (comum no Mobalytics), ele abre o guia, você clica em "Download Build File" e ele pega o arquivo da pasta Downloads. As joias são mantidas e os arquivos antigos ficam guardados em cache.
+- Avaliar craft agora compara os caminhos com Transmutation, Augmentation, Regal, Alchemy, Exalted, Chaos, Annulment, Essences, ossos do Well of Souls e Omens, e mostra o melhor passo a passo, com o custo e a chance.
+- Item raro cheio: ele diz se vale a última tentativa de melhorar e a chance de piorar.
+- O implícito da base não aparece mais como se fosse um mod do item.
+- Base da sua build que também vende bem mostra "BASE DE CRAFT" junto com "VENDER NO TRADE".
+- Item mágico é reconhecido mesmo quando o site do trade não responde.

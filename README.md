@@ -33,7 +33,8 @@ leitura é exata. Para desligar: `"read_ground_items": false` no `config.json`.
 
 ### A build
 O programa lê sozinho os arquivos `.build` que o Mobalytics exporta para o jogo, em
-`Documentos\My Games\Path of Exile 2\BuildPlanner`. Para trocar de build é só exportar outra no Mobalytics e clicar em **Recarregar**.
+`Documentos\My Games\Path of Exile 2\BuildPlanner`. Para trocar ou atualizar, clique em **Link da build…** e cole o link do guia
+(ou exporte os arquivos no site e clique em **Recarregar**).
 
 ### Abas
 - **Como usar**: instruções rápidas e um resumo das abas; depois de copiar um item, a análise completa dele.
@@ -114,6 +115,8 @@ e compacte. Cada cópia guarda config, cache e equipamento na própria pasta. O 
   filtro escolhido no jogo, lido de `poe2_production_Config.ini`, sem esconder currency) e
   `PoE2 Advisor - <Classe>.filter` (o mesmo, escondendo o equipamento fraco para a classe da build).
 - `client_log.py` / `tab_session.py`: lê `Client.txt` (áreas, mapas, mortes, nível) — ganho por hora e "Seguir o jogo".
+- `guide_fetch.py`: build pelo link. Lê a página do Mobalytics e gera os `.build`; se o site só aceitar navegador, abre o
+  guia e pega o arquivo da pasta Downloads. Guarda cópia dos arquivos antigos e mantém as joias (`advisor_jewels`).
 - `craft_coach.py`: avaliador de craft da janelinha. Mede cada família de mods no PoB e simula as currencies até o fim;
   compara o custo por acerto de continuar com o de começar outra base branca. Todas as famílias têm a mesma chance.
 - `craft.finish_cost`: custo para completar o craft (moedas no preço do poe.ninja).

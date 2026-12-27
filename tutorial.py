@@ -20,7 +20,11 @@ O programa lê os arquivos .build do planejador de builds do próprio jogo, nest
    Pode organizar em subpastas dentro de BuildPlanner. Se os arquivos estiverem em outro lugar,
    clique em "Pasta…" ao lado de "Recarregar" e escolha a pasta.)
 
-• Mobalytics: abra o guia da build, vá na parte "Build Planner Export" e clique em "Download Build File".
+• Jeito fácil: copie o link do guia, clique em "Link da build…" (ao lado de "Pasta…") e em "Baixar e atualizar".
+  Se o site não deixar baixar direto (é comum no Mobalytics, que às vezes só aceita navegador), o programa abre o guia:
+  clique em "Download Build File" que ele pega o arquivo da pasta Downloads e atualiza sozinho. Funciona também com
+  outros sites que baixam o arquivo .build. Para atualizar depois, clique de novo: o link já vem preenchido.
+• À mão, no Mobalytics: abra o guia da build, vá na parte "Build Planner Export" e clique em "Download Build File".
   Salve (ou mova) o arquivo .build para a pasta acima. Se o guia tiver várias etapas (Ato 1, Ato 4, endgame…),
   baixe todas: o programa junta as etapas da mesma build.
 • Maxroll e outros sites: se o planner tiver a opção de baixar o arquivo .build (para o planejador do jogo),
@@ -63,10 +67,13 @@ sozinho — não mexa no mouse uns segundos). O scan do mercado faz isso antes d
 • Arma ou anel: o quadro "⇄" diz se ele substitui o que você usa em cada mão/dedo (com o personagem no PoB). Se a
   arma só perde por falta de acabamento, mostra também a conta com 20% de qualidade e a runa da arma que sai.
   "VOCÊ JÁ USA" = o item está equipado (pelo último personagem salvo no PoB); o programa não manda vender.
-• Craft: o botão "⚒ Avaliar craft" da janelinha diz qual currency usar agora, a chance de o item ganhar do seu, o
-  custo até o fim, por quais mods torcer e se outra base rende mais. Usou a currency? Copie o item de novo: ele
-  responde "Vale tentar" ou "Pare aqui". Fica ligado até você clicar em "Ver avaliação". Precisa do personagem no PoB.
-  As chances são estimativas: o jogo não publica o peso dos mods. Omens e Well of Souls entram na conta do custo.
+• Craft: o botão "⚒ Avaliar craft" da janelinha simula as currencies que têm preço no poe.ninja (Transmutation,
+  Augmentation, Regal, Alchemy, Exalted, Chaos, Annulment, Essences, ossos do Well of Souls e os Omens deles) e mostra o
+  melhor caminho passo a passo, o custo, a chance de o item ganhar do seu e por quais mods torcer. Precisa do seu
+  personagem do PoB. Copie o item de novo depois de cada currency: ele refaz o caminho com
+  o que veio, ou diz "Pare aqui" quando sai mais barato começar outra base. Fica ligado até clicar em "Ver avaliação".
+  As chances são estimadas (o jogo não publica o peso dos mods). Ficam de fora: Vaal, Divine, Fracturing Orb, Mirror,
+  Hinekora's Lock, Recombinator, catalisadores, ligas (alloys) e os Omens dos liches.
 • Cinto: precisa ter 2 ou mais espaços de charm; com 1 o programa não recomenda, e o scan nem traz.
 • Joia: o programa testa a joia em cada espaço que você tem (árvore e itens), diz em qual colocar e o que muda.
   Precisa do personagem no PoB; joia nova encaixada só conta depois de atualizar o PoB.

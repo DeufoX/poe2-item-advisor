@@ -475,6 +475,9 @@ def decide(ev: Evaluation, value_ex: float | None, cfg: dict, pricer=None):
         ev.verdicts.append((IMPROVE, "#c9d36b"))
 
     if value_ex is not None and value_ex >= sell_min:
+        if getattr(ev, "build_base", False):       # dá para vender assim ou craftar: quem decide é o avaliador
+            ev.verdicts.append((CRAFT, "#e79a4a"))
+            ev.reasons.append(("i", "Dá para vender assim ou craftar para você: veja o ⚒ Avaliar craft antes de decidir."))
         ev.verdicts.append((TRADE, "#e7c35a"))
         return ev
     if ev.verdicts:        # serve para a build e não vale muito -> usar

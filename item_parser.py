@@ -148,14 +148,19 @@ def parse(text: str, known_bases=None) -> Item:
     pending_tier = None
     pending_affix = None
     pending_name = None
+    pending_kind = None
     after_item_level = False
     for sec in sections[1:]:
         sec_has_mods = False
-        pending_tier = pending_affix = pending_name = None
+        pending_tier = pending_affix = pending_name = pending_kind = None
         for line in sec:
             low = line.lower()
             if line.startswith("{"):
-                a = re.search(r"\b(Prefix|Suffix|Implicit|Unique|Desecrated)\b", line, re.I)
+                head_txt = re.sub(r'"[^"]*"', "", line)          # sem o nome do mod, que pode ter qualquer palavra
+                a = (re.search(r"\b(Prefix|Suffix)\b", head_txt, re.I)
+                     or re.search(r"\b(Implicit|Unique|Desecrated)\b", head_txt, re.I))
+                k = re.search(r"\b(Implicit|Desecrated|Fractured)\b", head_txt, re.I)
+                pending_kind = k.group(1).lower() if k else None      # nem sempre a linha traz "(implicit)" no fim
                 t = re.search(r"(?:Tier|Rank):\s*(\d+)", line, re.I)
                 n = re.search(r'"([^"]+)"', line)
                 pending_affix = a.group(1).lower() if a else None
@@ -202,7 +207,7 @@ def parse(text: str, known_bases=None) -> Item:
                 # antes do "Item Level" só existem propriedades/requisitos
                 continue
             suffix = mod_suffix(line)
-            kind = suffix if suffix else "explicit"
+            kind = suffix if suffix else pending_kind or "explicit"
             if kind == "unmet":
                 kind = "explicit"
             key, value = normalize(line)
@@ -238,8 +243,11 @@ def _int(s):
 
 def _guess_base(name, rarity, known_bases):
     """Itens mágicos têm uma linha só: 'Prefixo Base of Sufixo'. Acha a base conhecida mais longa."""
-    if rarity != "Magic" or not known_bases:
+    if rarity != "Magic":
         return name
+    if not known_bases:                    # o trade não respondeu: as bases do PoB servem
+        import craft
+        known_bases = craft.all_bases()
     best = ""
     for b in known_bases:
         if b in name and len(b) > len(best):

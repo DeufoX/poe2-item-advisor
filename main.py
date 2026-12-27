@@ -33,6 +33,7 @@ import swap
 import updater
 import vendor_regex
 import evaluator
+import guide_fetch
 import item_parser
 import layout
 from build_loader import BuildProfile, SLOT_PT
@@ -404,6 +405,7 @@ class App:
             pass
         self.q = queue.Queue()
         self.guides = {}
+        self._fetching, self._fetch_stop, self._link_win = False, threading.Event(), None   # build pelo link
         self.profile = None
         self.last_clip = clipboard_seq()   # ignora o que já estava copiado ao abrir
         self.items_seen = 0
@@ -497,6 +499,7 @@ class App:
         g = top.group()
         ttk.Button(g, text="Recarregar", command=self.reload_builds).pack(side="left")
         ttk.Button(g, text="Pasta…", command=self.choose_build_folder).pack(side="left", padx=(6, 0))
+        ttk.Button(g, text="Link da build…", command=self.ask_build_link).pack(side="left", padx=(6, 0))
         g = top.group()
         self.follow_var = tk.BooleanVar(value=self.cfg.get("follow_game", True))
         check(g, "Seguir o jogo (etapa, ato e nível pelo log)", self.follow_var,
@@ -986,6 +989,132 @@ class App:
         self.reload_builds()
         if self.guides:
             self.set_status(f"✔ {len(self.guides)} build(s) encontrada(s) em {d}.")
+
+    # ---- build pelo link do guia
+    def _stage_link(self):
+        st = next((s for s in self.guides.get(self.guide_cb.get(), []) if s.name == self.stage_cb.get()), None)
+        return st.link if st else ""
+
+    def ask_build_link(self):
+        """Janela para colar o link do guia: o programa baixa as etapas e atualiza a pasta das builds."""
+        if self._link_win and self._link_win.winfo_exists():
+            self._link_win.lift()
+            return
+        win = self._link_win = tk.Toplevel(self.root)
+        win.title("Link da build")
+        win.configure(bg=BG, padx=14, pady=12)
+        win.transient(self.root)
+        tk.Label(win, text="Cole o link do guia. O programa baixa todas as etapas e atualiza os arquivos.",
+                 bg=BG, fg=FG, font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        var = tk.StringVar(value=self._stage_link())
+        try:
+            clip = self.root.clipboard_get().strip()
+            if guide_fetch.site_of(clip)[0] in ("mobalytics", "maxroll"):
+                var.set(clip)
+        except tk.TclError:
+            pass
+        ent = ttk.Entry(win, textvariable=var, width=84)
+        ent.pack(fill="x", pady=8)
+        camp = self.cfg.get("skip_campaign")
+        if camp is None:
+            camp = guide_fetch.has_campaign(self.cfg["build_folder"]) is False
+        skip = tk.BooleanVar(value=camp)
+        tk.Checkbutton(win, text="Só o endgame (sem as etapas de campanha)", variable=skip, bg=BG, fg=FG,
+                       selectcolor=CARD, activebackground=BG).pack(anchor="w")
+        tk.Label(win, text="Se o site não deixar baixar direto (é comum), eu abro o guia no navegador: clique em "
+                           "\"Download Build File\" que eu pego o arquivo da pasta Downloads.\nSuas joias são mantidas e "
+                           "os arquivos antigos ficam guardados em cache\\builds_backup.", bg=BG, fg=MUTED, justify="left", wraplength=600).pack(anchor="w", pady=6)
+
+        # andamento e resultado ficam aqui: no rodapé o recálculo do PoB passaria por cima
+        self._link_msg = tk.Label(win, text="", bg=BG, fg=FG, justify="left", wraplength=600,
+                                  font=("Segoe UI", 10, "bold"))
+        self._link_msg.pack(anchor="w", pady=(0, 6))
+
+        def ok(_=None):
+            if self._fetching:
+                return
+            site, url = guide_fetch.site_of(var.get())
+            if not site:
+                self._link_say("⚠ Isso não parece um link. Copie o endereço da página do guia (começa com https://).")
+                return
+            self.cfg["skip_campaign"] = skip.get()
+            save_config(self.cfg)
+            self.fetch_build(site, url, skip.get())
+
+        def close():
+            self._fetch_stop.set()
+            win.destroy()
+        bf = tk.Frame(win, bg=BG)
+        bf.pack(fill="x")
+        self._link_btn = ttk.Button(bf, text="Baixar e atualizar", command=ok)
+        self._link_btn.pack(side="right")
+        ttk.Button(bf, text="Fechar", command=close).pack(side="right", padx=6)
+        ent.bind("<Return>", ok)
+        win.bind("<Escape>", lambda e: close())
+        win.protocol("WM_DELETE_WINDOW", close)
+        ent.focus_set()
+        ent.selection_range(0, "end")
+
+    def _link_say(self, text):
+        self.set_status(text)
+        if self._link_win and self._link_win.winfo_exists():
+            self._link_msg.configure(text=text)
+            self._link_btn.configure(state="disabled" if self._fetching else "normal")
+
+    def fetch_build(self, site, url, skip):
+        self._fetching, self._fetch_stop = True, threading.Event()
+        folder, say = self.cfg["build_folder"], lambda t: self.q.put(("call", self._link_say, t))
+        stop = self._fetch_stop
+
+        def work():
+            res, err, missing = None, "", 0
+            try:
+                files = {}
+                if site == "mobalytics":
+                    say("Baixando a build do Mobalytics…")
+                    try:
+                        files, missing = guide_fetch.from_mobalytics(url)
+                    except guide_fetch.FetchError as e:
+                        say(f"{str(e).capitalize()}. Abri o guia: clique em \"Download Build File\" que eu pego o "
+                            "arquivo da pasta Downloads (espero 10 minutos).")
+                else:
+                    say("Abri a página no navegador: clique em baixar o arquivo .build que eu pego da pasta Downloads "
+                        "(espero 10 minutos; para desistir, feche a janelinha).")
+                if not files:
+                    since = time.time()
+                    webbrowser.open(url)
+                    files = guide_fetch.wait_download(guide_fetch.downloads_dir(), since, stop.is_set)
+                if files:
+                    res = guide_fetch.install(files, folder, HERE / "cache", skip)
+                elif not stop.is_set():
+                    err = "não apareceu nenhum arquivo de build na pasta Downloads."
+            except guide_fetch.FetchError as e:
+                err = str(e)
+            except Exception as e:
+                with open(HERE / "cache" / "erros.txt", "a", encoding="utf-8") as f:
+                    f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + "link da build\n" + traceback.format_exc() + "\n")
+                err = f"{type(e).__name__}. Detalhes em cache\\erros.txt."
+            self.q.put(("call", self._fetch_done, res, err, missing))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _fetch_done(self, res, err, missing):
+        self._fetching = False
+        if err:
+            self._link_say(f"⚠ Link da build: {err}")
+        if not res:
+            return
+        self.reload_builds()
+        guide = next((g for g, sts in self.guides.items() if any(s.link in res["links"] for s in sts)), None)
+        if guide and guide != self.guide_cb.get():
+            self.guide_cb.set(guide)
+            self._on_guide(keep_stage=True)
+        n = res["new"] + res["changed"] + res["same"]
+        parts = [f"{res['new']} nova(s)" if res["new"] else "", f"{res['changed']} atualizada(s)" if res["changed"] else "",
+                 f"{res['same']} já estava(m) igual(is)" if res["same"] else "",
+                 f"{res['gone']} antiga(s) retirada(s), com cópia em cache" if res["gone"] else ""]
+        self._link_say(f"✔ Build atualizada: {n} etapa(s): " + ", ".join(p for p in parts if p) + "."
+                        + (f" {missing} gema(s)/nó(s) novos que o seu PoB ainda não conhece ficaram de fora: "
+                           "atualize o PoB." if missing else ""))
 
     def reload_builds(self):
         folder = Path(self.cfg["build_folder"])
