@@ -7,7 +7,7 @@ vem o filtro escolhido no jogo, inteiro. O que o programa destaca:
   2. bases de craft de topo com nível de item alto (brancas e mágicas);
   3. bases que a sua build usa (raras, e brancas/mágicas boas para craft) e os únicos que a build pede.
 Além disso:
-  - nenhuma currency fica escondida: os blocos do filtro base que escondiam moeda, runa, essência, omen etc.
+  - nenhuma currency fica escondida (menos o Scroll of Wisdom no endgame, se a opção estiver ligada): os blocos do filtro base que escondiam moeda, runa, essência, omen etc.
     passam a mostrar em letra pequena (ouro, waystones e gemas continuam como o filtro base decidiu);
   - "PoE2 Advisor - <Classe>.filter" é um arquivo à parte para a classe da build: também esconde o equipamento
     fraco (tipo que a classe não usa, base antiga). Únicos, joias, anéis, amuletos, cintos, itens excepcionais
@@ -139,6 +139,9 @@ STYLE_BUILD_UNIQUE = ["SetFontSize 44", "SetTextColor 175 96 37 255", "SetBorder
 STYLE_PLAIN = ["SetFontSize 32", "SetTextColor 225 150 225 255", "SetBorderColor 110 50 120 255",
                "SetBackgroundColor 35 0 42 220"]
 STYLE_HIDE = ["SetFontSize 18", "SetBorderColor 0 0 0 0", "SetBackgroundColor 20 20 0 0", "DisableDropSound True"]
+
+# no endgame ninguém mais precisa pegar; abaixo deste nível o pergaminho continua aparecendo
+WISDOM, WISDOM_LEVEL = "Scroll of Wisdom", 65
 
 # tipo de base (PoB) -> nome da classe no filtro
 WEAPON_CLASS = {
@@ -299,6 +302,10 @@ def build_blocks(pricer, profile=None, char_level=None, opts=None, base_txt=""):
     opts = opts or {}
     valid, uniques = _valid_names()
     out, info = [], []
+    no_wisdom = bool(opts.get("hide_wisdom", True) and char_level and int(char_level) >= WISDOM_LEVEL)
+    if no_wisdom:                   # antes de todos: no filtro vale o primeiro bloco que bate
+        out.append(_block("Scroll of Wisdom no endgame", [f'BaseType == "{WISDOM}"'], STYLE_HIDE, "Hide"))
+        info.append("Scroll of Wisdom escondido")
     pricer.load_ninja()
     ex = pricer.ninja_by_id.get("exalted")
     t1, t2, t3 = set(), set(), set()
@@ -319,7 +326,7 @@ def build_blocks(pricer, profile=None, char_level=None, opts=None, base_txt=""):
             out.append(_block(txt, [f"BaseType == {_q(names)}"], style))
             info.append(f"{len(names)} itens que {txt.replace('vale', 'valem', 1)}")
     if opts.get("currency", True):
-        rest = exchange_names(pricer, base_txt) - t1 - t2 - t3
+        rest = exchange_names(pricer, base_txt) - t1 - t2 - t3 - ({WISDOM} if no_wisdom else set())
         if rest:
             out.append(_block("currency barata em pilha", ["StackSize >= 10", f"BaseType == {_q(rest)}"], STYLE_T3))
             out.append(_block("currency barata", [f"BaseType == {_q(rest)}"], STYLE_T4))
@@ -385,8 +392,8 @@ def write(pricer, profile=None, char_level=None, opts=None, out_dir=None, cls=""
             pass
     if opts.get("currency", True) and base_txt:
         base_txt, n = show_all_currency(base_txt)
-        info.append(f"nenhuma currency escondida ({n} blocos do filtro base ajustados)" if n
-                    else "nenhuma currency escondida")
+        other = "outra " if "Scroll of Wisdom escondido" in info else ""
+        info.append(f"nenhuma {other}currency escondida" + (f" ({n} blocos do filtro base ajustados)" if n else ""))
 
     def save(name, extra, note):
         head = ("#===============================================================\n"

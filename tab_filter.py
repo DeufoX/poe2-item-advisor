@@ -49,6 +49,10 @@ class FilterTab:
         g = opt.group()
         tk.Checkbutton(g, text="Nunca esconder currency", variable=self.cur_var, bg=BG, fg=FG,
                        selectcolor=CARD, activebackground=BG).pack(side="left", padx=0)
+        self.wis_var = tk.BooleanVar(value=cfg.get("filter_hide_wisdom", True))
+        g = opt.group()
+        tk.Checkbutton(g, text=f"Esconder Scroll of Wisdom (nível {loot_filter.WISDOM_LEVEL}+)", variable=self.wis_var,
+                       bg=BG, fg=FG, selectcolor=CARD, activebackground=BG).pack(side="left", padx=0)
         self.class_var = tk.BooleanVar(value=cfg.get("filter_by_class", True))
         g = opt.group()
         tk.Checkbutton(g, text="Arquivo à parte por classe (esconde equipamento fraco)", variable=self.class_var,
@@ -107,9 +111,11 @@ class FilterTab:
         c["filter_craft"], c["filter_build"], c["filter_auto"] = (self.craft_var.get(), self.build_var.get(),
                                                                    self.auto_var.get())
         c["filter_currency"], c["filter_by_class"] = self.cur_var.get(), self.class_var.get()
+        c["filter_hide_wisdom"] = self.wis_var.get()
         return {"min_ex": c.get("filter_min_ex", 2), "craft": c["filter_craft"],
                 "craft_ilvl": c.get("filter_craft_ilvl", 80), "build": c["filter_build"],
-                "currency": c["filter_currency"], "by_class": c["filter_by_class"]}
+                "currency": c["filter_currency"], "by_class": c["filter_by_class"],
+                "hide_wisdom": c["filter_hide_wisdom"]}
 
     def class_changed(self):
         """Trocou de build: se for de outra classe, gera o arquivo dela também."""

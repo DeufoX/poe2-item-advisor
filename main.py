@@ -1513,7 +1513,9 @@ class App:
         if res:
             self.gear.resists = res
             act_lbl = next((l_ for l_, n_, _ in pob_reader.ACTS if n_ == self.gear.act), None)
-            self.gear.pob_notes = [f"calculadas pelo PoB" + (f" com a penalidade do {act_lbl}" if act_lbl else "")]
+            self.gear.pob_notes = [f"calculadas pelo PoB" + (f" com a penalidade do {act_lbl}" if act_lbl else "")
+                                   + (" e as missões da campanha (o PoB não importou nenhuma)"
+                                      if info.get("quests") else "")]
             self.gear.save()
             self._load_resist_fields()
         self.refresh_gear()

@@ -1,2 +1,3 @@
-- Corrigido: personagem de endgame que passava por uma área da campanha (uma cidade do Ato 2, por exemplo) ficava com as resistências 50% mais altas no programa, e o Scan parava de procurar resistência. Do nível 70 em diante vale sempre a penalidade de endgame.
-- Corrigido: o campo de nível voltava para o nível de outro personagem seu, lido do log do jogo.
+- Filtro de loot: o Scroll of Wisdom não aparece mais do nível 65 em diante. Para voltar a ver, desmarque "Esconder Scroll of Wisdom" na aba Filtro.
+- Corrigido: o Path of Building não importa as missões da campanha, e o programa mostrava 10% a menos de fogo, frio e raio, menos vida e quase nenhum Spirit. Agora as missões dos atos que você já passou entram na conta. Se você não fez alguma, marque as que fez no PoB, na aba Configuration.
+- Corrigido: em habilidades corpo a corpo novas (Eviscerate, Engage, Cyclone e outras) o cálculo ignorava o que só vale para corpo a corpo, como o dano da Heavy Swing e "increased Melee Damage".

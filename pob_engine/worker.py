@@ -44,6 +44,22 @@ if __mainObject__.promptMsg then error(__mainObject__.promptMsg) end
 build = __mainObject__.main.modes["BUILD"]
 adv_json = require "dkjson"
 
+-- Várias habilidades corpo a corpo da 1.0 (Eviscerate, Engage, Cyclone...) vêm no PoB sem as marcas da
+-- habilidade. Ele já repõe a de ataque, mas não a de corpo a corpo, e aí ignora o que só vale para ela
+-- (o dano da Heavy Swing, "increased Melee Damage"...). Marca as que são de corpo a corpo e vieram vazias.
+for _, skill in pairs(data.skills) do
+  local t = skill.skillTypes
+  if t and not skill.support and t[SkillType.Melee] and t[SkillType.Attack] and not t[SkillType.NonWeaponAttack] then
+    local empty = true
+    for _, set in ipairs(skill.statSets or {}) do
+      if set.baseFlags and next(set.baseFlags) then empty = false end
+    end
+    if empty then
+      for _, set in ipairs(skill.statSets or {}) do set.baseFlags = { attack = true, melee = true } end
+    end
+  end
+end
+
 function adv_stats(o)
   if not o then return {} end
   local dps = o.FullDPS
@@ -126,20 +142,39 @@ end
 
 adv_set_base = {}      -- conjunto de armas -> resultado com o seu equipamento de hoje
 
+-- A importação do PoB às vezes não reconhece nenhuma missão da campanha e tira delas +10% de cada resistência,
+-- 100 de Spirit e vida. Se nenhuma está marcada, conta as dos atos que o personagem já passou (pela penalidade).
+-- Marcou alguma no PoB (aba Configuration)? Vale o que está lá.
+local function adv_quests(penalty)
+  local input, act, list = build.configTab.input, 1 - penalty / 10, {}
+  for _, q in ipairs(data.questRewards or {}) do
+    if q.useConfig and q.Stat then
+      local var = "quest" .. q.Description .. q.Area .. q.Info
+      if input[var] then return 0 end
+      if q.Act < act then list[#list + 1] = var end
+    end
+  end
+  for _, var in ipairs(list) do input[var] = true end
+  return #list
+end
+
 function adv_load(xml, name, hintsJson, forced, penalty)
   adv_set_base = {}
   __mainObject__.main:SetMode("BUILD", false, name, xml)
   runCallback("OnFrame")
+  local quests = 0
   if penalty and penalty ~= "" then
     -- penalidade de resistência do ato em que você está (o PoB usa a de Endgame se ninguém mudar)
     build.configTab.input.resistancePenalty = tonumber(penalty)
+    quests = adv_quests(tonumber(penalty))
     build.configTab:BuildModList()
     build.buildFlag = true
     runCallback("OnFrame")
   end
   local hints = adv_json.decode(hintsJson) or {}
   local i, list = adv_pick_skill(hints, forced)
-  return adv_json.encode({ skill = adv_skill_name(i), skills = list, stats = adv_stats(build.calcsTab.mainOutput) })
+  return adv_json.encode({ skill = adv_skill_name(i), skills = list, quests = quests,
+                           stats = adv_stats(build.calcsTab.mainOutput) })
 end
 
 function adv_compare(raw, only)

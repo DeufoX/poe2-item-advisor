@@ -116,7 +116,8 @@ sozinho — não mexa no mouse uns segundos). O scan do mercado faz isso antes d
 • Filtro: cria dois filtros a partir do que você usa (NeverSink etc.) + destaques do programa (itens caros, bases
   de craft de topo, bases e únicos da build):
   "PoE2 Advisor" (geral) e "PoE2 Advisor - Classe" (ex.: Duelist), que também esconde o equipamento fraco: armas que
-  a classe não usa, defesas que a build não usa e bases antigas. Nenhum dos dois esconde currency.
+  a classe não usa, defesas que a build não usa e bases antigas. Nenhum dos dois esconde currency
+  (só o Scroll of Wisdom, do nível 65 em diante; dá para desligar na aba).
   O da classe nunca esconde únicos, joias, anéis, amuletos, cintos, itens com qualidade/soquetes extras nem raros de
   tier alto. No jogo: Opções → Jogo → Filtro de itens → escolha um deles. Ao gerar de novo, clique em Recarregar.
   Trocou de personagem? Escolha a build dele no programa (gera o filtro da classe) e troque o filtro no jogo.
