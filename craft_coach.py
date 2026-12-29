@@ -206,6 +206,7 @@ def affixes(item):
 class Model:
     """Aproxima a conta do PoB para uma base numa posição: ~40 cálculos de verdade, depois é instantâneo."""
     GOOD, MIN_GAIN, STEP, EX_PER_GAIN, CAP = GOOD, MIN_GAIN, 1, EX_PER_GAIN, 3      # joia usa outros (craft_jewel)
+    DUO = None                    # DPS de hoje e desta base sem mods, [boss, cercado], se um dos dois usa "cercado"
     MORE = 1                      # quanto o item que já ganha precisa melhorar para valer continuar
     ONE_CRAFTED = _ONE_CRAFTED
 
@@ -221,7 +222,7 @@ class Model:
         self.cls = item.item_class
         self.implicits = [m.text for m in item.mods if m.kind == "implicit"]
         self.empty = self.ask([])
-        self.cur, self.fast = self._base, (None,)
+        self.cur, self.fast, self.DUO = self._base, (None,), self._duo
         self.essences = self._essences()
         self._measure()
         ctx = [Affix("prefix", "ctx", self.ctx)] if self.ctx else []
@@ -286,6 +287,8 @@ class Model:
             raise RuntimeError("o PoB não respondeu")
         s = res["slots"][0]
         self._base = s.get("base") or res["base"]
+        four = s.get("surround")
+        self._duo = [float(x or 0) for x in four] if four else None
         return {k_: float(s["stats"].get(k_) or 0) for k_ in _STATS}
 
     def _measure(self):
@@ -332,6 +335,21 @@ class Model:
     def _size(lines):
         n = re.search(r"\d+(?:\.\d+)?", lines[0]) if lines else None
         return float(n.group(0)) if n else 1.0
+
+    def duel(self, affs):
+        """DPS contra um boss sozinho e cercado de inimigos, quando a sua arma ou esta tem mod de "cercado"."""
+        half = [a for a in affs if any(_HALF.search(x) for x in a.lines)]
+        if not self.DUO and not half:
+            return []
+        b1, e1, b2, e2 = self.DUO or [self.cur["dps"], self.empty["dps"]] * 2
+        mid = (e1 + e2) / 2
+        if not mid:
+            return []
+        new, full = self.stats([a for a in affs if a not in half])["dps"], 1.0
+        for a in half:
+            full *= 1 + 2 * ((a.eff or self.effect(a))[3] - 1)
+        txt = pob_calc.surround_text([b1, new * e1 / mid, b2, new * full * e2 / mid])
+        return [("mid", f"DPS contra {txt}. A conta usa a média dos dois.")] if txt else []
 
     def summary(self, res, slot=None):
         return pob_calc.summary(res, slot)
@@ -1063,6 +1081,8 @@ def _judge(item, profile, gear, m, key, rival, place, check):
                 note += " em média (dobro disso cercado de inimigos, nada em boss sozinho)"
             lines.append(("good" if g >= m.GOOD else "mid" if g >= m.STEP or guide else "bad", f"{' / '.join(a.lines)}: {note}"))
 
+    if st.rarity == "Rare":
+        lines += m.duel(affs)
     summary_now = m.summary({}, {"base": m.cur, "stats": m.stats(affs)})
     ready = "" if m.cls in _NO_QUALITY else ", já com 20% de qualidade" + (" e a mesma runa" if m.runes else "")
     tail = [("info", f"Acerto = ganhar de {rival} ({place}){ready}. Chances estimadas: o jogo não publica o peso dos mods.")]
@@ -1091,7 +1111,7 @@ def _judge(item, profile, gear, m, key, rival, place, check):
                 lines.append(("good" if worse < 0.35 else "mid",
                               ("Dá para melhorar: " if wins else "") + f"{mv.label} ({_ex(mv.cost)}) {what}. "
                               f"Na média melhora; chance de piorar: {_pct(worse)}."))
-        head.lines = lines + (_finish_note(m) if wins else [("info", "Veja o preço acima antes de se desfazer dela.")])
+        head.lines = lines + (_finish_note(m, rival) if wins else [("info", "Veja o preço acima antes de se desfazer dela.")])
         return head
 
     # recomeçar numa branca igual: o parâmetro para continuar ou parar
@@ -1114,7 +1134,7 @@ def _judge(item, profile, gear, m, key, rival, place, check):
     wins = now > m.MIN_GAIN and st.rarity == "Rare"
     if wins and (mv is None or top.worth <= now + m.MORE):
         return Advice(DONE, f"Já ganha de {rival} ({place}): {summary_now}",
-                      lines + [("info", "Pode parar aqui: o que falta não compensa o preço.")] + _finish_note(m))
+                      lines + [("info", "Pode parar aqui: o que falta não compensa o preço.")] + _finish_note(m, rival))
     if mv is None:
         head = Advice(STOP, f"Pare: o que falta não compensa para ganhar de {rival} ({place})")
         head.lines = lines + [("info", f"Hoje: {summary_now}. Para comparar: {again}.")] + tail
@@ -1256,10 +1276,17 @@ def _keys(a, m):
     return f.keys if f else ()
 
 
-def _finish_note(m):
+def _finish_note(m, rival):
     if m.cls in _NO_QUALITY:
         return []
-    return [("info", "Falta o acabamento: 20% de qualidade" + (" e a mesma runa da sua." if m.runes else "."))]
+    return [("info", "Falta o acabamento: 20% de qualidade" + (" e a mesma runa da sua." if m.runes else "."))] + _limit_note(m, rival)
+
+
+def _limit_note(m, rival):
+    """A mesma runa só cabe aqui se a peça que a usa sair: algumas têm limite de 1 no personagem."""
+    names = sorted(mod_tiers.limited_runes(m.runes))
+    return [("bad", f"{' e '.join(names)}: limite de 1 no personagem. Só coloque nesta se {rival} sair do equipamento; "
+                    "com a mesma runa em duas peças o jogo desativa os itens.")] if names else []
 
 
 def _name(f, texts=None):

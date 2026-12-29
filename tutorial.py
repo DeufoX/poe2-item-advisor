@@ -66,6 +66,8 @@ sozinho — não mexa no mouse uns segundos). O scan do mercado faz isso antes d
   serve pra build? quanto vale? usar, vender no trade, base de craft, desencantar ou vender no NPC?
 • Arma ou anel: o quadro "⇄" diz se ele substitui o que você usa em cada mão/dedo (com o personagem no PoB). Se a
   arma só perde por falta de acabamento, mostra também a conta com 20% de qualidade e a runa da arma que sai.
+  Mod "while Surrounded" (cercado de inimigos), no item ou no seu: a conta usa a média entre boss sozinho e cercado,
+  e mostra os dois. Runa com limite de 1 que já está em outra peça sua aparece como aviso.
   "VOCÊ JÁ USA" = o item está equipado (pelo último personagem salvo no PoB); o programa não manda vender.
 • Craft: o botão "⚒ Avaliar craft" da janelinha simula as currencies que têm preço no poe.ninja (Transmutation,
   Augmentation, Regal, Alchemy, Exalted, Chaos, Annulment, Essences, Alloys do Verisium, ossos do Well of Souls, Omens

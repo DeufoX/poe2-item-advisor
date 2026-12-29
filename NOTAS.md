@@ -1,3 +1,3 @@
-- Novo: craft de joias. Copie uma Ruby, Emerald, Sapphire, Diamond ou Time-Lost e clique em "⚒ Avaliar craft": o programa mostra o melhor caminho (orbs, Liquid Emotions do Delirium, Preserved Cranium e Omens), o custo, a chance de ganhar da joia que você usa e qual cor rende mais na sua build.
-- Time-Lost: o ganho calculado pelo Path of Building podia vir errado depois de testar outra joia de raio. Corrigido também na busca de joias do Scan.
-- O link que abre a busca no site do trade abria a página vazia quando o trade estava em pausa. Agora abre com a busca pronta.
+- Mod "while Surrounded" (cercado de inimigos) da peça que você já usa agora entra na conta. Antes, um item novo podia aparecer como melhor e ser pior no mapa. O programa mostra os dois casos: boss sozinho e cercado.
+- Aviso quando uma runa com limite de 1 por personagem já está em outra peça sua: com a runa repetida, o jogo desativa os itens.
+- (1.5.19) Craft de joias: copie a joia e clique em "⚒ Avaliar craft".

@@ -228,13 +228,24 @@ def deltas(res, slot=None):
     return out
 
 
+def surround_text(four):
+    """"boss sozinho +4%, cercado -14%", dos quatro DPS de um slot com mod "while Surrounded"; "" se dá no mesmo."""
+    if not four or not four[0] or not four[2]:
+        return ""
+    boss, full = (four[1] / four[0] - 1) * 100, (four[3] / four[2] - 1) * 100
+    return f"boss sozinho {boss:+.0f}%, cercado {full:+.0f}%" if abs(boss - full) >= 1 else ""
+
+
 def summary(res, slot=None, fine=False):
     """Texto curto tipo 'DPS +18% · Vida +45 · Res. Raio +20'. fine: uma casa decimal no DPS (joia rende pouco)."""
+    slot = slot or best_slot(res)
     d = deltas(res, slot)
-    parts = []
+    parts, both = [], surround_text((slot or {}).get("surround"))
+    if both and "dps" not in d:
+        parts.append(f"DPS +0% ({both})")
     for k, (bv, nv, pct) in d.items():
         if k == "dps":
-            parts.append(f"DPS {pct:+.{int(fine)}f}%" if pct is not None else f"DPS {nv - bv:+.0f}")
+            parts.append(f"DPS {pct:+.{int(fine)}f}%" + (f" ({both})" if both else "") if pct is not None else f"DPS {nv - bv:+.0f}")
         elif k == "movement":
             parts.append(f"Movimento {pct if pct is not None else nv - bv:+.0f}%")
         elif k in ("fire", "cold", "lightning", "chaos"):

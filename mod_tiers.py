@@ -19,6 +19,7 @@ _tags = None
 _abyss = None
 _jewels = None
 _emotions = None
+_limited = None
 _LINE = re.compile(r'^\s*\["([^"]+)"\] = \{ type = "(Prefix|Suffix)", affix = "([^"]*)", (.*?), statOrder = .*?'
                    r'level = (\d+), group = "([^"]+)", weightKey = \{([^}]*)\}, weightVal = \{([^}]*)\}')
 
@@ -110,6 +111,24 @@ def emotions(base):
         if rad == radius and got:
             out.append((name, got))
     return out
+
+
+def limited_runes(lines):
+    """Runas/soul cores com limite de 1 por personagem entre estas linhas de item: {nome}."""
+    global _limited
+    if _limited is None:
+        src, one, free = POB_DATA / "ModRunes.lua", {}, set()
+        for m in re.finditer(r'(?ms)^\t\["([^"]+)"\] = \{(.*?)^\t\},', src.read_text(encoding="utf-8", errors="ignore")
+                             if src.exists() else ""):
+            for body in re.findall(r'(?ms)^\t\t\["[^"]+"\] = \{(.*?)^\t\t\},', m.group(2)):
+                texts = re.findall(r'^\t\t\t\t"([^"]+)",', body, re.M)
+                if "limit = 1," in body:
+                    one.update((t.lower(), m.group(1)) for t in texts)
+                else:
+                    free.update(t.lower() for t in texts)
+        _limited = {t: n for t, n in one.items() if t not in free}
+    clean = (re.sub(r"\{[^}]*\}|\(\w+\)\s*$", "", x).strip().lower() for x in lines)
+    return {_limited[x] for x in clean if x in _limited}
 
 
 def mods_for(base):

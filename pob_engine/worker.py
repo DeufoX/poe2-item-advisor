@@ -137,11 +137,12 @@ function adv_use_skill(i)
   if not i or build.mainSocketGroup == i then return end
   build.mainSocketGroup = i
   build.buildFlag = true
-  adv_set_base = {}
+  adv_set_base, adv_set_sur = {}, {}
   runCallback("OnFrame")
 end
 
 adv_set_base = {}      -- conjunto de armas -> resultado com o seu equipamento de hoje
+adv_set_sur = {}       -- o mesmo, cercado de inimigos
 
 -- A importação do PoB às vezes não reconhece nenhuma missão da campanha e tira delas +10% de cada resistência,
 -- 100 de Spirit e vida. Se nenhuma está marcada, conta as dos atos que o personagem já passou (pela penalidade).
@@ -160,7 +161,7 @@ local function adv_quests(penalty)
 end
 
 function adv_load(xml, name, hintsJson, forced, penalty)
-  adv_set_base = {}
+  adv_set_base, adv_set_sur = {}, {}
   __mainObject__.main:SetMode("BUILD", false, name, xml)
   runCallback("OnFrame")
   local quests = 0
@@ -176,6 +177,43 @@ function adv_load(xml, name, hintsJson, forced, penalty)
   local i, list = adv_pick_skill(hints, forced)
   return adv_json.encode({ skill = adv_skill_name(i), skills = list, quests = quests,
                            stats = adv_stats(build.calcsTab.mainOutput) })
+end
+
+local function adv_has_sur(item)
+  for _, list in ipairs({ "implicitModLines", "explicitModLines", "enchantModLines", "runeModLines" }) do
+    for _, ml in ipairs(item and item[list] or {}) do
+      if (ml.line or ""):lower():find("while surrounded", 1, true) then return true end
+    end
+  end
+  return false
+end
+
+-- Calcula com a opção "Are you surrounded?" da aba Configuration ligada, só durante esta conta
+local function adv_surrounded(calcFunc, opts)
+  local list = build.configTab.modList
+  local n = #list
+  list:NewMod("Condition:Surrounded", "FLAG", true, "Config", { type = "Condition", var = "Combat" })
+  local ok, out = pcall(calcFunc, opts, true)
+  for i = #list, n + 1, -1 do list[i] = nil end
+  if not ok then error(out) end
+  return adv_stats(out)
+end
+
+-- Mod "while Surrounded" (no item novo ou no que sai): comum no mapa, raro em boss. O DPS vira a média dos dois casos,
+-- dos dois lados da comparação, e `surround` leva os quatro valores: {hoje, novo} no boss e {hoje, novo} cercado.
+local function adv_slot(calcFunc, item, sel, slotName, set, base, key)
+  local s = { slot = slotName, replacing = sel and sel.name or "",
+              stats = adv_stats(calcFunc({ repSlotName = slotName, repItem = item, weaponSet = set }, true)) }
+  if adv_has_sur(item) or adv_has_sur(sel) then
+    adv_set_sur[key] = adv_set_sur[key] or adv_surrounded(calcFunc, { weaponSet = set })
+    local b2 = adv_set_sur[key]
+    local n2 = adv_surrounded(calcFunc, { repSlotName = slotName, repItem = item, weaponSet = set })
+    s.surround = { base.dps, s.stats.dps, b2.dps, n2.dps }
+    s.base = {}
+    for k, v in pairs(base) do s.base[k] = v end
+    s.base.dps, s.stats.dps = (base.dps + b2.dps) / 2, (s.stats.dps + n2.dps) / 2
+  end
+  return s
 end
 
 function adv_compare(raw, only)
@@ -198,8 +236,7 @@ function adv_compare(raw, only)
     end
     if itemsTab:IsItemValidForSlot(item, only) then
       local sel = itemsTab.items[slot.selItemId]
-      local out = calcFunc({ repSlotName = only, repItem = item, weaponSet = set }, true)
-      res.slots[1] = { slot = only, replacing = sel and sel.name or "", stats = adv_stats(out) }
+      res.slots[1] = adv_slot(calcFunc, item, sel, only, set, res.base, set or 0)
     end
     return adv_json.encode(res)
   end
@@ -207,9 +244,7 @@ function adv_compare(raw, only)
     if itemsTab:IsItemValidForSlot(item, slotName) and not slot.inactive
         and (not slot.weaponSet or slot.weaponSet == weaponSet) and (slot.weaponSet or slot.shown()) then
       local sel = itemsTab.items[slot.selItemId]
-      local out = calcFunc({ repSlotName = slotName, repItem = item }, true)
-      res.slots[#res.slots + 1] = { slot = slotName, replacing = sel and sel.name or "",
-                                    stats = adv_stats(out) }
+      res.slots[#res.slots + 1] = adv_slot(calcFunc, item, sel, slotName, nil, res.base, 0)
     end
   end
   return adv_json.encode(res)

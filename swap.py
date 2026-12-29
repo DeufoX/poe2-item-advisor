@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 import evaluator
 import gear as gearmod
 import item_parser
+import mod_tiers
 import pob_calc
 import weapon_roles
 from build_loader import SLOT_PT
@@ -27,6 +28,7 @@ class Row:
     finish: str = ""                  # "20% de qualidade e a mesma runa"
     finish_gain: float | None = None
     finish_text: str = ""
+    warn: str = ""                    # runa com limite de 1 que já está em outra peça sua
 
     @property
     def level(self):
@@ -96,6 +98,29 @@ def finished(item, cur):
     return (text, " e ".join(done)) if done else (None, "")
 
 
+def rune_lines(item):
+    return [x for x in (item.raw or "").splitlines() if "{rune}" in x or x.rstrip().endswith("(rune)")] \
+        or [m.text for m in item.mods if m.kind == "rune"]
+
+
+def clash(lines, out, gear):
+    """Aviso se uma runa destas, com limite de 1, já está em outra peça sua que continua equipada (`out` é a que sai)."""
+    mine = mod_tiers.limited_runes(lines)
+    for it in _pool(gear) if mine else ():
+        same = mine & mod_tiers.limited_runes(rune_lines(it)) if it is not out else None
+        if same:
+            many = len(same) > 1
+            return f"Cuidado: {' e '.join(sorted(same))} {'têm' if many else 'tem'} limite de 1 no personagem e já " \
+                   f"{'estão' if many else 'está'} em {it.name or it.base}. Repetir a runa desativa os itens."
+    return ""
+
+
+def without_limited(text):
+    """O item sem as runas de limite 1 (e sem os bônus "Bonded" delas), para medir o que dá para usar de verdade."""
+    return "\n".join(x for x in text.splitlines() if not ("(rune)" in x or "{rune}" in x)
+                     or not (mod_tiers.limited_runes([x]) or "Bonded:" in x))
+
+
 def report(item, profile, gear, calc):
     """Swap com uma linha por posição, ou None se não dá para comparar (sem o PoB, tipo de item sem várias posições)."""
     if gear is None or gear.pob_file is None or not calc.loaded or profile is None or item.unidentified \
@@ -126,15 +151,18 @@ def report(item, profile, gear, calc):
                 return None
             s = res["slots"][0]
             return pob_calc.gain(res, s), pob_calc.summary(res, s)
-        got = measure(item_parser.to_pob_text(item))
+        warn = clash(rune_lines(item), cur, gear)
+        text = item_parser.to_pob_text(item)
+        got = measure(without_limited(text) if warn else text)
         if got is None:
             continue
-        row = Row(where, name, *got)
+        row = Row(where, name, *got, warn=warn and warn + " A conta acima é sem ela" + ("s." if "têm" in warn else "."))
         if row.gain <= MIN_GAIN:
             text, what = finished(item, cur)
             more = measure(text) if text else None
             if more and more[0] > row.gain + 1:
                 row.finish, (row.finish_gain, row.finish_text) = what, more
+                row.warn = row.warn or ("a mesma runa" in what and clash(rune_lines(cur), cur, gear)) or ""
         rows.append(row)
     if not rows:
         return None
@@ -155,6 +183,7 @@ def lines(sw):
         out.append((r.level, f"{r.where} (sai {r.name}): {r.text}"))
         if r.finish:
             out.append((GOOD if r.finish_gain > MIN_GAIN else BAD, f"      com {r.finish.split(' (')[0]}: {r.finish_text}"))
+    out += [("bad", w) for w in dict.fromkeys(r.warn for r in sw.rows if r.warn)]
     if sw.kept:
         out.append(("info", "Únicos da build, sem comparar: " + ", ".join(sw.kept)))
     return out
