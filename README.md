@@ -128,6 +128,7 @@ e compacte. Cada cópia guarda config, cache e equipamento na própria pasta. O 
   guia e pega o arquivo da pasta Downloads. Guarda cópia dos arquivos antigos e mantém as joias (`advisor_jewels`).
 - `craft_coach.py`: avaliador de craft da janelinha. Mede cada família de mods no PoB e simula as currencies até o fim;
   compara o custo por acerto de continuar com o de começar outra base branca. Todas as famílias têm a mesma chance.
+- `craft_jewel.py`: as regras do craft de joia (2 + 2 mods, Liquid Emotions, Cranium) e em qual espaço ela entraria.
 - `craft.finish_cost`: custo para completar o craft (moedas no preço do poe.ninja).
 
 ## Publicar uma versão nova

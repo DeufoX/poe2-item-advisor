@@ -12,6 +12,7 @@ from modtext import base_key, normalize
 
 MAX_FILTERS = 10            # sem login o trade recusa busca com mods demais
 GUIDE_SHARE = 0.25          # mod que o guia pede e o PoB não calcula vale 1/4 do melhor mod
+CRAFT_SHARE = 0.5           # cor que chega a metade da melhor já serve de base de craft
 MIN_GAIN = 0.05             # abaixo disso o mod não muda nada que se note
 
 
@@ -70,10 +71,11 @@ class Weights:
             w["per"] = w["gain"] / w["value"] if w["gain"] > MIN_GAIN else 0.0
         self.best = sorted((w for w in self.by_key.values() if w["per"] > 0), key=lambda w: -w["gain"])
         # joia rara: até 2 prefixos + 2 sufixos, todos da mesma base
-        self.ideal = 0.0
+        self.ideal, self.by_base = 0.0, {}
         for b in ("Ruby", "Emerald", "Sapphire"):
             mine = [w for w in self.best if b in w["bases"]]
             tot = sum(sum(w["gain"] for w in [w for w in mine if w["kind"] == k][:2]) for k in ("Prefix", "Suffix"))
+            self.by_base[b] = tot
             self.ideal = max(self.ideal, tot)
 
     def searches(self):
@@ -152,6 +154,8 @@ def evaluate_drop(item, weights, sockets, calc):
     """Joia que você pegou: a mesma conta do scan, mais o veredito (usar ou não, e em qual espaço)."""
     ev = evaluate(item, weights, sockets, calc, timeout=0.5)     # na thread da tela: não pode esperar
     ev.jewel_use = False
+    if item.rarity in ("Normal", "Magic") and not item.corrupted and weights.ideal > 0:
+        ev.build_base = weights.by_base.get(item.base, 0) >= CRAFT_SHARE * weights.ideal
     if not getattr(ev, "pob", None):
         ev.reasons.insert(0, ("i", "O PoB não respondeu a tempo: a nota vale, mas falta testar nos seus espaços. "
                                    "Avalie de novo daqui a pouco."))

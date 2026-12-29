@@ -91,7 +91,7 @@ class CraftProc:
                 elif kind == "price":
                     out = (True, craft_coach.price(data))
                 else:
-                    out = (True, calc.compare(*data[0], **data[1]))
+                    out = (True, getattr(calc, data[0])(*data[1], **data[2]))
             except craft_coach.Stale as e:
                 stale, out = e, (None, None)
             except Exception as e:
@@ -121,7 +121,13 @@ class _Calc:
     skill_for = pob_calc.PobCalc.skill_for
 
     def compare(self, *a, **k):
-        return self.ask("compare", (a, k))
+        return self.ask("calc", ("compare", a, k))
+
+    def jewel_sockets(self, *a, **k):
+        return self.ask("calc", ("jewel_sockets", a, k))
+
+    def jewel_batch(self, *a, **k):
+        return self.ask("calc", ("jewel_batch", a, k))
 
 
 def _streams():

@@ -74,14 +74,18 @@ sozinho — não mexa no mouse uns segundos). O scan do mercado faz isso antes d
   personagem do PoB. Copie o item de novo depois de cada currency: ele refaz o caminho com
   o que veio, ou diz "Pare aqui" quando sai mais barato começar outra base. Fica ligado até clicar em "Ver avaliação".
   As chances são estimadas (o jogo não publica o peso dos mods). Ficam de fora: Vaal, Divine, Fracturing Orb, Mirror,
-  Hinekora's Lock, Recombinator, catalisadores, Bloodvials, Omen of Putrefaction e Sanctification. Os líquidos do Delirium
-  só servem em joia e amuleto.
+  Hinekora's Lock, Recombinator, catalisadores, Bloodvials e Sanctification.
 • Essência e Alloy põem um mod "crafted", e o jogo só aceita um por item: usou uma, não dá para usar a segunda.
 • Já usou o osso? Copie o item antes de abrir o Well of Souls: ele lista quais mods escolher, do melhor para o pior, e
   diz se vale comprar o Omen of Abyssal Echoes (um reroll das opções).
 • Cinto: precisa ter 2 ou mais espaços de charm; com 1 o programa não recomenda, e o scan nem traz.
 • Joia: o programa testa a joia em cada espaço que você tem (árvore e itens), diz em qual colocar e o que muda.
   Precisa do personagem no PoB; joia nova encaixada só conta depois de atualizar o PoB.
+• Craft de joia: o mesmo botão "⚒ Avaliar craft" vale para Ruby, Emerald, Sapphire, Diamond e as Time-Lost. Joia rara
+  leva 2 prefixos e 2 sufixos. Entram na conta as Liquid Emotions do Delirium (tiram um mod e garantem outro; só uma
+  por joia), o Preserved Cranium e o Omen of Putrefaction. Ele compara com a joia que faz menos falta entre as suas
+  (ou com o espaço vazio) e diz qual cor rende mais na sua build. Orb Greater ou Perfect não ajuda: mod de joia tem um
+  tier só.
 • Item no chão: o jogo não copia; o programa lê a tela (confira os números).
 • Expedição (Runeshape Combinations): com a lista aberta, deixe o mouse no título dela e aperte o mesmo botão.
   O programa lê as opções, coloca o preço e diz qual pegar.

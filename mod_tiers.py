@@ -17,6 +17,8 @@ POB_DATA = Path(os.environ.get("APPDATA", "")) / "Path of Building Community (Po
 _mods = None
 _tags = None
 _abyss = None
+_jewels = None
+_emotions = None
 _LINE = re.compile(r'^\s*\["([^"]+)"\] = \{ type = "(Prefix|Suffix)", affix = "([^"]*)", (.*?), statOrder = .*?'
                    r'level = (\d+), group = "([^"]+)", weightKey = \{([^}]*)\}, weightVal = \{([^}]*)\}')
 
@@ -59,6 +61,59 @@ def mods():
         data = json.loads(CACHE.read_text(encoding="utf-8"))
     _mods = data
     return data
+
+
+def is_jewel(base):
+    return "jewel" in base_tags(base)
+
+
+def jewel_mods():
+    """Mods de joia, no mesmo formato de mods(). Nas Time-Lost o texto diz a que passivas do raio o mod se aplica."""
+    global _jewels
+    if _jewels is None:
+        src, _jewels = POB_DATA / "ModJewel.lua", []
+        for line in src.read_text(encoding="utf-8", errors="ignore").splitlines() if src.exists() else []:
+            m = _LINE.match(line)
+            if not m:
+                continue
+            texts = re.findall(r'"([^"]*)"', m.group(4))
+            node = re.search(r"nodeType = (\d)", line)
+            if node:
+                full = re.findall(r'"([^"]*)"', line.partition("tradeHashes = ")[2])
+                who = "Small" if node.group(1) == "1" else "Notable"
+                texts = full if len(full) == len(texts) else [f"{who} Passive Skills in Radius also grant {t}" for t in texts]
+            lines = [_avg_text(t) for t in texts]
+            _jewels.append({"id": m.group(1), "type": m.group(2).lower(), "affix": m.group(3), "texts": texts,
+                            "keys": [k for k, _, _ in lines], "ranges": [(lo, hi) for _, lo, hi in lines],
+                            "level": int(m.group(5)), "group": m.group(6),
+                            "wk": re.findall(r'"([^"]+)"', m.group(7)),
+                            "wv": [int(float(x)) for x in re.findall(r"-?[\d.]+", m.group(8))]})
+    return _jewels
+
+
+def emotions(base):
+    """[(nome, [mod possível])] das Liquid Emotions que funcionam nesta joia: tiram um mod ao acaso e garantem este."""
+    global _emotions
+    if _emotions is None:
+        src, _emotions = POB_DATA / "LiquidEmotions.lua", []
+        for line in src.read_text(encoding="utf-8", errors="ignore").splitlines() if src.exists() else []:
+            m = re.search(r'name = "([^"]+)", radiusJewel = (true|false)', line)
+            if m:
+                _emotions.append((m.group(1), m.group(2) == "true",
+                                  {c: re.findall(r'\["(?:Prefix|Suffix)"\] = "([^"]+)"', body)
+                                   for c, body in re.findall(r'\["(Ruby|Emerald|Sapphire|Diamond)"\] = \{([^{}]*)\}', line)}))
+    color, radius = (base or "").split()[-1:], "radius_jewel" in base_tags(base)
+    by_id = {e["id"]: e for e in jewel_mods()}
+    out = []
+    for name, rad, table in _emotions:
+        got = [by_id[i] for i in table.get(color[0] if color else "", []) if i in by_id]
+        if rad == radius and got:
+            out.append((name, got))
+    return out
+
+
+def mods_for(base):
+    return jewel_mods() if is_jewel(base) else mods()
 
 
 def abyss_mods():
@@ -104,10 +159,12 @@ def find_entry(mod, base):
     """O mod do PoB que corresponde a este mod do item (pelo nome do afixo ou pelo valor)."""
     tags = base_tags(base)
     key = (mod.key or "").replace(" (local)", "")
-    cands = [e for e in mods() if key in [k.replace(" (local)", "") for k in e["keys"]]
+    cands = [e for e in mods_for(base) if key in [k.replace(" (local)", "") for k in e["keys"]]
              and (not mod.affix or mod.affix not in ("prefix", "suffix") or e["type"] == mod.affix)]
-    if tags:
+    if tags and not is_jewel(base):        # emotion põe na joia mods que não saem sozinhos (peso 0)
         cands = [e for e in cands if _weight(e, tags) > 0]
+    elif tags:
+        cands = sorted(cands, key=lambda e: _weight(e, tags) <= 0)
     if mod.affix_name:
         named = [e for e in cands if e["affix"].lower() == mod.affix_name.lower()]
         if named:
@@ -125,7 +182,7 @@ def find_entry(mod, base):
 
 def rank(mod, base, ilvl=None):
     """(posição, total, melhor_possível_no_ilvl) — posição 1 = melhor tier que essa base pode ter."""
-    e = find_entry(mod, base)
+    e = None if is_jewel(base) else find_entry(mod, base)      # mod de joia só tem um tier
     if not e:
         return None
     tags = base_tags(base)

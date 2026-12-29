@@ -10,6 +10,7 @@ Pedidos:
       "skill": número do grupo de gemas para medir (sem ele, a habilidade principal)
   {"cmd": "jewel_sockets"}: espaços de joia do personagem (árvore e itens) e o que há em cada um
   {"cmd": "compare_sockets", "raw": texto, "slots": [...]}: a joia em cada um desses espaços
+  {"cmd": "jewel_batch", "slot": "Jewel 2491", "raws": [...]}: cada joia, uma por vez, nesse espaço
   {"cmd": "jewel_mods", "slot": "Jewel 2491"}: o que cada mod de joia muda nesse espaço
 """
 import json
@@ -216,11 +217,20 @@ end
 
 -- Calcula com `item` dentro do espaço de joia. Não usa repSlotName: nele o PoB confunde "Weapon 1 Jewel
 -- Socket 1" com a própria arma, acha que ela virou de duas mãos e tira a mão secundária da conta.
+-- O PoB guarda os mods da joia de raio (Time-Lost) e, trocando de joia, o primeiro nó ainda usa os da anterior
+local function adv_forget_radius()
+  for _, t in pairs(GlobalCache and GlobalCache.cachedData or {}) do
+    if type(t) == "table" then t.radiusJewelData = nil end
+  end
+end
+
 local function adv_with_jewel(calcFunc, slot, item, set)
   local itemsTab, old = build.itemsTab, slot.selItemId
   itemsTab.items[-77] = item
   slot.selItemId = -77
+  adv_forget_radius()
   local ok, out = pcall(calcFunc, { weaponSet = set }, true)
+  adv_forget_radius()
   slot.selItemId = old
   itemsTab.items[-77] = nil
   if not ok then error(out) end
@@ -248,6 +258,27 @@ function adv_compare_sockets(raw, slotsJson)
       res.slots[#res.slots + 1] = { slot = name, replacing = sel and sel.name or "", base = base,
                                     stats = adv_with_jewel(calcFunc, slot, item, set) }
     end
+  end
+  return adv_json.encode(res)
+end
+
+-- Várias joias, uma de cada vez, no mesmo espaço
+function adv_jewel_batch(slotName, rawsJson)
+  local itemsTab = build.itemsTab
+  local slot = itemsTab.slots[slotName]
+  if not slot then return adv_json.encode({ error = "espaço de joia desconhecido: " .. slotName }) end
+  local calcFunc, calcBase = build.calcsTab:GetMiscCalculator()
+  local set = slot.weaponSet
+  local weaponSet = build.calcsTab.mainEnv and build.calcsTab.mainEnv.weaponSet or itemsTab.activeItemSet.weaponSet
+  if set == weaponSet then set = nil end
+  local res = { base = adv_stats(set and calcFunc({ weaponSet = set }, true) or calcBase), stats = {} }
+  for i, raw in ipairs(adv_json.decode(rawsJson)) do
+    local item = new("Item"):Item(raw)
+    if not item.base then return adv_json.encode({ error = "o PoB não reconheceu a joia" }) end
+    if not itemsTab:IsItemValidForSlot(item, slotName) then
+      return adv_json.encode({ error = "essa joia não entra em " .. slotName })
+    end
+    res.stats[i] = adv_with_jewel(calcFunc, slot, item, set)
   end
   return adv_json.encode(res)
 end
@@ -383,7 +414,7 @@ def main(pob_dir=None):
             continue
         try:
             req = json.loads(line)
-            if req["cmd"] in ("compare", "compare_sockets", "jewel_mods"):
+            if req["cmd"] in ("compare", "compare_sockets", "jewel_mods", "jewel_batch"):
                 lua.run(f"adv_use_skill({int(req.get('skill') or 0) or 'nil'})", "skill")
             if req["cmd"] == "load":
                 lua.set_string("adv_xml", Path(req["xml_path"]).read_text(encoding="utf-8"))
@@ -405,6 +436,11 @@ def main(pob_dir=None):
                 lua.set_string("adv_raw", req["raw"])
                 lua.set_string("adv_only", json.dumps(req["slots"]))
                 out = json.loads(lua.run("return adv_compare_sockets(adv_raw, adv_only)", "comparesockets"))
+                reply({"ok": "error" not in out, **out})
+            elif req["cmd"] == "jewel_batch":
+                lua.set_string("adv_only", req["slot"])
+                lua.set_string("adv_raw", json.dumps(req["raws"]))
+                out = json.loads(lua.run("return adv_jewel_batch(adv_only, adv_raw)", "jewelbatch"))
                 reply({"ok": "error" not in out, **out})
             elif req["cmd"] == "jewel_mods":
                 lua.set_string("adv_only", req["slot"])

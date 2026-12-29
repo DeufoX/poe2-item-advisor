@@ -1,2 +1,3 @@
-- Apertar o botão de avaliar duas vezes seguidas não dá mais erro de leitura: a segunda leitura espera a primeira.
-- (1.5.17) Filtro de loot: VERDE = serve para a sua build; ciano = base que vende; laranja = único que pode valer; marrom = único para desencantar.
+- Novo: craft de joias. Copie uma Ruby, Emerald, Sapphire, Diamond ou Time-Lost e clique em "⚒ Avaliar craft": o programa mostra o melhor caminho (orbs, Liquid Emotions do Delirium, Preserved Cranium e Omens), o custo, a chance de ganhar da joia que você usa e qual cor rende mais na sua build.
+- Time-Lost: o ganho calculado pelo Path of Building podia vir errado depois de testar outra joia de raio. Corrigido também na busca de joias do Scan.
+- O link que abre a busca no site do trade abria a página vazia quando o trade estava em pausa. Agora abre com a busca pronta.

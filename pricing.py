@@ -2,6 +2,8 @@
 
 Respeita o limite de requisições do trade (lê os cabeçalhos X-Rate-Limit) e guarda cache.
 """
+import base64
+import gzip
 import json
 import math
 import re
@@ -307,9 +309,11 @@ class Pricer:
 
     # ------------------------------------------------------------ trade
     def web_search_url(self, query):
-        """Link que abre a mesma busca no site (o site aceita a busca pronta em ?q=)."""
-        return (f"{TRADE_WEB}/{quote(self.league)}?q="
-                + quote(json.dumps(query, separators=(",", ":"), ensure_ascii=False)))
+        """Link que abre a mesma busca no site, sem gastar uma busca. O código no fim do link é a própria busca
+        (JSON em gzip e base64), igual ao que o site devolve. A forma antiga, ?q=, abre a página vazia."""
+        raw = json.dumps(query.get("query", query), separators=(",", ":")).encode()
+        code = base64.urlsafe_b64encode(gzip.compress(raw, mtime=0)).decode().rstrip("=")
+        return f"{TRADE_WEB}/{quote(self.league)}/{code}"
 
     def _check(self, r, what, web_url=""):
         """Erros do trade em português. Página HTML (405/403 do Cloudflare) = o site recusou a busca

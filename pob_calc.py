@@ -134,6 +134,18 @@ class PobCalc:
         """Como compare(), mas nos espaços de joia pedidos."""
         return self._query({"cmd": "compare_sockets", "raw": raw, "slots": list(slots)}, timeout)
 
+    def jewel_batch(self, slot, raws, timeout=30, size=10):
+        """Várias joias, uma por vez, no mesmo espaço: {'base': stats, 'stats': [stats]}. Vai em lotes pequenos, para
+        a tela conseguir usar o PoB no meio."""
+        out = {"base": None, "stats": []}
+        for i in range(0, len(raws), size):
+            r = self._query({"cmd": "jewel_batch", "slot": slot, "raws": raws[i:i + size]}, timeout)
+            if r is None:
+                return None
+            out["base"] = r["base"]
+            out["stats"] += r["stats"]
+        return out
+
     def stop(self):
         try:
             if self.proc and self.proc.poll() is None:
@@ -216,13 +228,13 @@ def deltas(res, slot=None):
     return out
 
 
-def summary(res, slot=None):
-    """Texto curto tipo 'DPS +18% · Vida +45 · Res. Raio +20'."""
+def summary(res, slot=None, fine=False):
+    """Texto curto tipo 'DPS +18% · Vida +45 · Res. Raio +20'. fine: uma casa decimal no DPS (joia rende pouco)."""
     d = deltas(res, slot)
     parts = []
     for k, (bv, nv, pct) in d.items():
         if k == "dps":
-            parts.append(f"DPS {pct:+.0f}%" if pct is not None else f"DPS {nv - bv:+.0f}")
+            parts.append(f"DPS {pct:+.{int(fine)}f}%" if pct is not None else f"DPS {nv - bv:+.0f}")
         elif k == "movement":
             parts.append(f"Movimento {pct if pct is not None else nv - bv:+.0f}%")
         elif k in ("fire", "cold", "lightning", "chaos"):
