@@ -334,6 +334,8 @@ def to_pob_text(item: "Item") -> str:
     else:
         lines.append(item.name or item.base)
     lines.append("--------")
+    if item.properties.get("Radius"):                      # Time-Lost: sem o raio o PoB não aplica nada
+        lines += [f"Radius: {item.properties['Radius']}", "--------"]
     if item.quality:
         lines += [f"Quality: +{item.quality}% (augmented)", "--------"]
     if item.req_level:

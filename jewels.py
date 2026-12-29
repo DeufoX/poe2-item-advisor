@@ -4,7 +4,10 @@ O PoB diz quais espaços existem, o que há em cada um e quanto cada mod de joia
 Com isso saem duas buscas no trade (3 dos 10 melhores mods; 2 dos 5 melhores), e cada joia achada é
 testada em todos os espaços.
 """
+import re
+
 import evaluator
+import mod_tiers
 import pob_calc
 from build_loader import BuildItem
 from item_parser import to_pob_text
@@ -88,6 +91,27 @@ class Weights:
             top = ids[:5]
             out.append((top, min(2, len(top))))
         return out
+
+
+LARGE = ["Upgrades Radius to Large", "25% reduced Effect of Small Passive Skills in Radius"]
+
+
+def radius_ids(calc, sockets, top=6):
+    """Mods de Time-Lost que mais rendem nos espaços da árvore (com raio grande), para a busca: ids do trade."""
+    def mid(t):
+        return re.sub(r"\((-?[\d.]+)-(-?[\d.]+)\)", lambda m: m.group(2), t)
+    mods = {}
+    for e in mod_tiers.jewel_mods():
+        if len(e["hash"]) == 1 and any("radius" in k and v > 0 for k, v in zip(e["wk"], e["wv"])):
+            mods.setdefault(e["hash"][0], [mid(t) for t in e["texts"]])
+    head = ["Item Class: Jewels", "Rarity: Rare", "Teste", "Time-Lost Emerald", "--------", "Radius: Large", "--------",
+            "Item Level: 80", "--------"] + LARGE
+    best = {}
+    for s in sockets:
+        r = calc.jewel_batch(s["slot"], ["\n".join(head + x) for x in [[]] + list(mods.values())]) if s.get("tree") else None
+        for h, st in zip(mods, r["stats"][1:] if r else ()):
+            best[h] = max(best.get(h, 0.0), pob_calc.gain({}, {"base": r["stats"][0], "stats": st}))
+    return [f"explicit.stat_{h}" for h in sorted(best, key=lambda h: -best[h])[:top] if best[h] > MIN_GAIN]
 
 
 def reference(sockets):

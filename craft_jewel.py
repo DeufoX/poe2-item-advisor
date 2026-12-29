@@ -40,6 +40,20 @@ def moves():
     return {k: [m for m in v if m.cost is not None] for k, v in out.items()}
 
 
+def radius_line(item):
+    """["Radius: Small"] das Time-Lost; vazio nas comuns. O raio aumentado por mod já vem do mod."""
+    if any(m.text.startswith("Upgrades Radius") for m in getattr(item, "mods", ())):
+        return ["Radius: Small"]
+    size = item.properties.get("Radius") or ("Small" if "radius_jewel" in mod_tiers.base_tags(item.base) else "")
+    return [f"Radius: {size}"] if size else []
+
+
+def size_of(lines):
+    """"Large" nas linhas do mod "Upgrades Radius to Large"; "" nos outros mods."""
+    m = re.match(r"Upgrades Radius to (.+)$", lines[0]) if lines else None
+    return m.group(1) if m else ""
+
+
 class JewelModel(cc.Model):
     """O mesmo modelo do equipamento, medido dentro de um espaço de joia."""
     GOOD, MIN_GAIN, STEP, EX_PER_GAIN, CAP = 2.0, 1.0, 0.3, 25.0, 2      # joia rende pouco: cada ponto vale mais
@@ -49,7 +63,7 @@ class JewelModel(cc.Model):
     def __init__(self, item, cur, pos, calc, skill=None, check=lambda: None):
         self.base, self.ilvl, self.cls = item.base, item.item_level or 0, "Jewels"
         self.calc, self.pos, self.skill, self.check = calc, pos, skill, check
-        self.radius = [p for p in item.properties if p.startswith("Radius")]
+        self.radius = radius_line(item)
         self.fam = cc.families(item.base, 100)
         self.abyss = {k: f for k, f in cc.abyss_families(item.base, 100).items() if k not in self.fam}
         self.weapon, self.runes, self.implicits, self.ctx = False, [], [], []
@@ -68,13 +82,40 @@ class JewelModel(cc.Model):
         got = self.batch([[]] + list(todo.values()))
         self.empty = self.ref = got[0]
         self.cur, self.fast = self._base, (None,)
-        self.unit = {}
+        self.unit, self.sizes = {}, {}
         for (key, lines), s in zip(todo.items(), got[1:]):
             self.unit[key] = self._pack(lines, s)
-        rank = sorted(((self.gain([cc.Affix(f.side, f.group, cc.roll(f.tiers[0][1], 1.0))]), i, f)
-                       for i, f in enumerate(self.fam.values())), key=lambda x: (-x[0], x[1]))
-        self.top = {s: [cc.Affix(f.side, f.group, cc.roll(f.tiers[0][1], 1.0)) for _g, _i, f in rank if f.side == s][:6]
-                    for s in ("prefix", "suffix")}
+        # Time-Lost: o raio maior não rende sozinho, ele muda quanto valem os outros mods. Mede tudo de novo em cada raio
+        self.growth = [f for f in self.fam.values() if size_of(f.tiers[0][1])]
+        if self.radius:
+            for f in [*self.growth, *self.extra.values()]:
+                up = cc.roll(f.tiers[0][1])
+                name = size_of(up)
+                if name and name not in self.sizes:
+                    rest = [(k, x) for k, x in todo.items() if not size_of(x)]
+                    got = self.batch([up] + [up + x for _k, x in rest])
+                    self.sizes[name] = {k: self._pack(x, s, got[0]) for (k, x), s in zip(rest, got[1:])}
+                    self.ups = {**getattr(self, "ups", {}), name: up}
+        self.tops = {name: self._top([cc.Affix("prefix", "?raio", up)]) for name, up in getattr(self, "ups", {}).items()}
+        self.top = self._top([])
+
+    def _top(self, base):
+        rank = sorted(((self.gain(base + [cc.Affix(f.side, f.group, cc.roll(f.tiers[0][1], 1.0))]), i, f)
+                       for i, f in enumerate(self.fam.values()) if f not in self.growth), key=lambda x: (-x[0], x[1]))
+        return {s: [cc.Affix(f.side, f.group, cc.roll(f.tiers[0][1], 1.0)) for _g, _i, f in rank if f.side == s][:6]
+                for s in ("prefix", "suffix")}
+
+    def best(self, st):
+        """Como no equipamento, mas experimenta também cada raio que ainda cabe na joia."""
+        have, free = {a.group for a in st.affs}, {s: st.free(s) for s in ("prefix", "suffix")}
+        size = next((size_of(a.lines) for a in st.affs if size_of(a.lines)), "")
+        tries = [([], self.tops.get(size, self.top), free)]
+        if not size and free["prefix"]:
+            tries += [([cc.Affix("prefix", "?raio", self.ups[n])], self.tops[n], {**free, "prefix": free["prefix"] - 1})
+                      for n in {size_of(f.tiers[0][1]) for f in self.growth}]
+        return max(self.gain(st.affs + up + [x for s in ("prefix", "suffix")
+                                             for x in [t for t in top[s] if t.group not in have][:n[s]]])
+                   for up, top, n in tries)
 
     def text(self, lines, base=None, implicits=None):
         return "\n".join([f"Item Class: {self.cls}", "Rarity: Rare", "Teste Craft", base or self.base, "--------"]
@@ -92,8 +133,8 @@ class JewelModel(cc.Model):
     def ask(self, lines, **k):
         return self.batch([lines])[0]
 
-    def _pack(self, lines, got):
-        ref = self.ref
+    def _pack(self, lines, got, ref=None):
+        ref = ref or self.ref
         add = {k: got[k] - ref[k] for k in cc._STATS if k != "dps" and abs(got[k] - ref[k]) > 0.01}
         return self._size(lines), got["dps"] / ref["dps"] if ref["dps"] > 0 else 1.0, add
 
@@ -115,8 +156,31 @@ class JewelModel(cc.Model):
                         a.eff = self.effect(plain)
         return affs
 
+    def learn(self, affs):
+        super().learn(affs)
+        for a in affs:                     # mod fora da lista desta base: mede nos outros raios também
+            for name, unit in self.sizes.items():
+                if (a.side, a.group) not in unit and not size_of(a.lines):
+                    ref, got = self.batch([self.ups[name], self.ups[name] + a.lines])
+                    unit[(a.side, a.group)] = self._pack(a.lines, got, ref)
+
+    def _sized(self, a, name):
+        """O mod valendo no raio `name` (guardado nele)."""
+        kept = a.__dict__.setdefault("_sized", {})
+        if (id(self), name) not in kept:
+            u = self.sizes[name].get((a.side, a.group))
+            r = min(1.5, self._size(a.lines) / u[0]) if u and u[0] else 0
+            eff = (0.0, 0.0, 0.0, max(0.05, u[1]) ** r, tuple((k, v * r) for k, v in u[2].items())) if u else (0.0, 0.0, 0.0, 1.0, ())
+            kept[id(self), name] = SimpleNamespace(eff=eff)
+        return kept[id(self), name]
+
     def boosted(self, affs):
-        """Com o mod da Ferocity na joia, os mods do outro lado valem 40-60% mais (o PoB não faz essa conta)."""
+        """Com o mod da Ferocity na joia, os mods do outro lado valem 40-60% mais (o PoB não faz essa conta).
+        Nas Time-Lost, usa o valor de cada mod no raio que a joia tem."""
+        for b in affs if self.sizes else ():
+            name = size_of(b.lines)
+            if name in self.sizes:
+                return [self._sized(a, name) for a in affs]
         for b in affs:
             side = BOOST.get(b.group)
             if side:
@@ -134,12 +198,15 @@ class JewelModel(cc.Model):
     def gain(self, affs):
         return super().gain(self.boosted(affs))
 
+    def hint(self, a):
+        return "aumenta o raio: conta junto com os outros mods" if size_of(a.lines) else ""
+
     def summary(self, res, slot=None):
         return pob_calc.summary(res, slot, fine=True)
 
     def ideal(self):
         """Ganho da melhor joia comum possível nesta base: 2 prefixos e 2 sufixos."""
-        return self.gain(self.top["prefix"][:2] + self.top["suffix"][:2])
+        return self.best(cc.State("Rare", [], self.CAP))
 
 
 def place(item, calc):
@@ -173,7 +240,7 @@ def choose(item, socks, calc, check, cache):
         socks = [max(loss, key=lambda x: x[:2])[2]]
     best = None
     for s in socks:
-        key = (item.base, tuple(p for p in item.properties if p.startswith("Radius")), s["slot"], calc.loaded)
+        key = (item.base, tuple(radius_line(item)), s["slot"], calc.loaded)
         if key not in cache:
             if len(cache) > 40:
                 cache.clear()
@@ -195,7 +262,7 @@ def colors(item, m, cache):
         for b in BASIC:
             k = (b, (), m.pos, m.calc.loaded)
             if k not in cache:
-                cache[k] = JewelModel(SimpleNamespace(base=b, item_level=m.ilvl, properties=[]), None, m.pos, m.calc,
+                cache[k] = JewelModel(SimpleNamespace(base=b, item_level=m.ilvl, properties={}), None, m.pos, m.calc,
                                       None, m.check)
             x = cache[k]
             rows.append((x.ideal(), b, x.summary({}, {"base": x.cur, "stats": x.stats(x.top["prefix"][:2]

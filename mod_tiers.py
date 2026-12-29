@@ -84,7 +84,7 @@ def jewel_mods():
                 who = "Small" if node.group(1) == "1" else "Notable"
                 texts = full if len(full) == len(texts) else [f"{who} Passive Skills in Radius also grant {t}" for t in texts]
             lines = [_avg_text(t) for t in texts]
-            _jewels.append({"id": m.group(1), "type": m.group(2).lower(), "affix": m.group(3), "texts": texts,
+            _jewels.append({"id": m.group(1), "hash": re.findall(r"\[(\d+)\] = \{", line.partition("tradeHashes = ")[2]), "type": m.group(2).lower(), "affix": m.group(3), "texts": texts,
                             "keys": [k for k, _, _ in lines], "ranges": [(lo, hi) for _, lo, hi in lines],
                             "level": int(m.group(5)), "group": m.group(6),
                             "wk": re.findall(r'"([^"]+)"', m.group(7)),

@@ -1,3 +1,3 @@
-- Mod "while Surrounded" (cercado de inimigos) da peça que você já usa agora entra na conta. Antes, um item novo podia aparecer como melhor e ser pior no mapa. O programa mostra os dois casos: boss sozinho e cercado.
-- Aviso quando uma runa com limite de 1 por personagem já está em outra peça sua: com a runa repetida, o jogo desativa os itens.
-- (1.5.19) Craft de joias: copie a joia e clique em "⚒ Avaliar craft".
+- Time-Lost: o programa agora usa o raio da joia (Small, Medium ou Large) nas contas. Antes, no craft e nas joias do trade, o raio se perdia e elas pareciam não render nada.
+- O Scan de joias passa a procurar também Time-Lost com raio aumentado, para os espaços da árvore.
+- (1.5.20) Mod "while Surrounded" da peça que você já usa entra na conta, e aviso de runa com limite de 1 repetida.

@@ -87,7 +87,7 @@ sozinho — não mexa no mouse uns segundos). O scan do mercado faz isso antes d
   leva 2 prefixos e 2 sufixos. Entram na conta as Liquid Emotions do Delirium (tiram um mod e garantem outro; só uma
   por joia), o Preserved Cranium e o Omen of Putrefaction. Ele compara com a joia que faz menos falta entre as suas
   (ou com o espaço vazio) e diz qual cor rende mais na sua build. Orb Greater ou Perfect não ajuda: mod de joia tem um
-  tier só.
+  tier só. Nas Time-Lost o raio conta: cada mod é medido no raio que a joia tem ou pode ganhar.
 • Item no chão: o jogo não copia; o programa lê a tela (confira os números).
 • Expedição (Runeshape Combinations): com a lista aberta, deixe o mouse no título dela e aperte o mesmo botão.
   O programa lê as opções, coloca o preço e diz qual pegar.

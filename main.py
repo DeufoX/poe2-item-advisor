@@ -2158,6 +2158,7 @@ class App:
             if not table:
                 raise PriceError("o cálculo do PoB está ocupado; escaneie de novo")
             weights = jewels.Weights(table, guide_jewels)
+            weights.radius = jewels.radius_ids(self.calc, socks)      # Time-Lost, para os espaços da árvore
             if not weights.searches():
                 raise PriceError("nenhum mod de joia muda o cálculo do seu personagem")
             rows = self.pricer.scan_jewels(weights, budget, limit=depth, price_currency=currency,

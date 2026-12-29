@@ -351,6 +351,10 @@ class Model:
         txt = pob_calc.surround_text([b1, new * e1 / mid, b2, new * full * e2 / mid])
         return [("mid", f"DPS contra {txt}. A conta usa a média dos dois.")] if txt else []
 
+    def hint(self, a):
+        """Explicação própria para um mod que não se mede sozinho."""
+        return ""
+
     def summary(self, res, slot=None):
         return pob_calc.summary(res, slot)
 
@@ -439,6 +443,14 @@ class Model:
                 d = self.empty[k] + more.get(k, 0.0) - self.cur[k]
                 res += d * w[2][d < 0]
         return out + res
+
+    def best(self, st):
+        """O melhor ganho que ainda dá para ter, enchendo o item com os melhores mods."""
+        have = {a.group for a in st.affs}
+        extra = []
+        for side in ("prefix", "suffix"):
+            extra += [x for x in self.top[side] if x.group not in have][:st.free(side)]
+        return self.gain(st.affs + extra)
 
     def value(self, key, have=()):
         """(ganho, texto) da família no melhor tier do ilvl, em cima do que o item já tem."""
@@ -799,11 +811,7 @@ class Sim:
         return cost
 
     def hopeless(self, st):
-        have = {a.group for a in st.affs}
-        extra = []
-        for side in ("prefix", "suffix"):
-            extra += [x for x in self.m.top[side] if x.group not in have][:st.free(side)]
-        return self.m.gain(st.affs + extra) <= self.m.MIN_GAIN
+        return self.m.best(st) <= self.m.MIN_GAIN
 
     def run(self, st, plan, n=SAMPLES):
         """Result do plano: chance de acerto, custo médio e personagem médio nos acertos."""
@@ -1075,11 +1083,11 @@ def _judge(item, profile, gear, m, key, rival, place, check):
             s = {"base": m.stats(others), "stats": m.stats(affs)}
             g = pob_calc.gain({}, s)
             guide = any(base_key(k) in wanted for k in _keys(a, m))
-            note = m.summary({}, s) if abs(g) >= m.STEP else ("o guia pede; o PoB não conta" if guide
+            note = m.hint(a) or m.summary({}, s) if abs(g) >= m.STEP or m.hint(a) else ("o guia pede; o PoB não conta" if guide
                                                               else "não rende nada na sua build")
             if any(_HALF.search(x) for x in a.lines):
                 note += " em média (dobro disso cercado de inimigos, nada em boss sozinho)"
-            lines.append(("good" if g >= m.GOOD else "mid" if g >= m.STEP or guide else "bad", f"{' / '.join(a.lines)}: {note}"))
+            lines.append(("good" if g >= m.GOOD else "mid" if g >= m.STEP or guide or m.hint(a) else "bad", f"{' / '.join(a.lines)}: {note}"))
 
     if st.rarity == "Rare":
         lines += m.duel(affs)

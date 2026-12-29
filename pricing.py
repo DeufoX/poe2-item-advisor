@@ -183,6 +183,9 @@ class RateLimiter:
             pass
 
 
+RADIUS_UP = ("explicit.stat_3891355829|1", "explicit.stat_3891355829|2")     # "Upgrades Radius to Medium/Large"
+
+
 class Pricer:
     def __init__(self, league: str, user_agent: str, status: str = "securable"):
         self.league = league
@@ -684,14 +687,20 @@ class Pricer:
         if price_currency:
             price["option"] = price_currency
         out, seen = [], set()
-        for ids, need in weights.searches():
+        jobs = [[{"type": "count", "value": {"min": need}, "filters": [{"id": i} for i in ids]}]
+                for ids, need in weights.searches()]
+        radius = getattr(weights, "radius", None)
+        if radius:                         # Time-Lost: só as de raio aumentado, que são as que rendem
+            jobs.append([{"type": "count", "value": {"min": 1}, "filters": [{"id": i} for i in RADIUS_UP]},
+                          {"type": "count", "value": {"min": min(2, len(radius))}, "filters": [{"id": i} for i in radius]}])
+        for stats in jobs:
             q = {"status": {"option": status or self.status},
                  "filters": {"type_filters": {"filters": {"rarity": {"option": "nonunique"},
                                                           "category": {"option": "jewel"}}}},
-                 "stats": [{"type": "count", "value": {"min": need}, "filters": [{"id": i} for i in ids]}]}
+                 "stats": stats}
             if price:
                 q["filters"]["trade_filters"] = {"filters": {"price": price}}
-            # a segunda busca completa a primeira, e traz pelo menos metade
+            # as outras buscas completam a primeira, e trazem pelo menos metade
             url, _total, rows, q = self._scan_listings(q, {"price": "asc"}, max(limit - len(out), limit // 2))
             for r in rows:
                 key = r["item"].get("id") or id(r)
