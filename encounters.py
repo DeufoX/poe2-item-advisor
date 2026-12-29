@@ -215,7 +215,7 @@ N = r"[\d(][\d()\-—–. ]*"
 # "Armourer's Strongbox"; identificado, o nome ganha os afixos: "Frosted Armourer's Strongbox of Ascendance"
 BOX = re.compile(r"^([a-z' -]*?)\bstrongbox( of [a-z' -]+)?$", re.I)
 KINDS = ("researcher", "arcane", "armourer", "blacksmith", "jeweller", "gemcutter", "cartographer", "ornate", "large")
-IMPLICIT = re.compile(r"^guarded (?:by )?\(?\d+\)?\s+packs? of monsters", re.I)     # todo baú tem: não é modificador
+IMPLICIT = re.compile(r"^gu\S+ .{0,6}packs? .{0,4}monsters", re.I)     # todo baú tem: não é modificador
 GOOD = [        # sufixos que rendem: (texto do jogo, explicação)
     (N + r"%? more quantity of contained", "mais quantidade de itens"),
     (N + r"%? more rarity of contained", "mais raridade nos itens"),
@@ -225,7 +225,7 @@ GOOD = [        # sufixos que rendem: (texto do jogo, explicação)
     (r"contains " + N + r" ?additional djinn baryas", "traz Djinn Barya a mais"),
     (r"contains " + N + r" ?additional inscribed ultimatums", "traz Inscribed Ultimatum a mais"),
     (r"contains " + N + r" ?additional unusual tablets", "traz tablets a mais"),
-    (r"\+?" + N + r" ?chest level", "itens de nível maior"),
+    (r"\+?" + N + r" ?chest l[ei]v", "itens de nível maior"),
 ]
 MEH = [r"contains identified items", r"contained items have .*(quality|sockets)"]
 DANGER = [(r"^explodes", "explode ao abrir"), (r"detonates nearby corpses", "explode os corpos em volta"),
@@ -235,9 +235,15 @@ DANGER = [(r"^explodes", "explode ao abrir"), (r"detonates nearby corpses", "exp
           (r"caustic ground", "deixa chão venenoso"), (r"^cursed by|winter hags", "maldição das Winter Hags"),
           (r"hex curse", "amaldiçoa você"), (r"rogue exiles?", "vem com um Rogue Exile"),
           (r"stream of monsters", "vem muito monstro"), (r"packs of rare monsters", "vem com monstros raros"),
-          (r"guarded (?:by )?\(?([6-9]|1\d)\b.*packs of monsters", "vem muito monstro")]
-PREFIX = [r"summons skeletons", r"^guarded\b", r"revives nearby", r"contained non-unique", r"contained magic and rare",
+          (r"\b([6-9]|1\d)\)?\s*packs? .{0,4}monsters", "vem muito monstro")]
+PREFIX = [r"summons skeletons", r"^guarded\b", r"packs? .{0,12}monsters", r"revives nearby", r"contained non-unique", r"contained magic and rare",
           r"precursor tablets", r"chance to be upgraded", r"guarding rare monsters"]
+PLAIN = [(r"summons skeletons", "invoca esqueletos"), (r"packs? .{0,4}magic monsters", "vem com monstros mágicos"),
+         (r"packs? .{0,4}monsters", "vem com mais monstros"), (r"camou?flaged monsters", "vem com monstros escondidos"),
+         (r"revives nearby", "revive os monstros em volta"), (r"guarding rare monsters", "monstros raros mais fortes"),
+         (r"precursor tablets", "traz um Precursor Tablet a mais"), (r"chance to be upgraded", "chance de melhorar orbs"),
+         (r"contains identified", "itens já identificados"), (r"items have .*quality", "itens com qualidade"),
+         (r"items have .*sockets", "itens com mais sockets"), (r"contained", "limita o tipo de item")]
 RICH = ("researcher",)                               # larga currency
 FAIR = ("ornate", "cartographer")
 LATIN = {"researcher": "currency", "ornate": "itens mais raros", "cartographer": "waystones"}
@@ -250,6 +256,8 @@ class Box:
     rarity: str
     good: list = field(default_factory=list)
     danger: list = field(default_factory=list)
+    plain: list = field(default_factory=list)        # nem bom nem perigoso
+    unknown: int = 0
     prefixes: int = 0
     suffixes: int = 0
     corrupted: bool = False
@@ -258,7 +266,7 @@ class Box:
 
     @property
     def mods(self):
-        return self.prefixes + self.suffixes
+        return self.prefixes + self.suffixes + self.unknown
 
 
 def _under(l, cursor):
@@ -285,8 +293,8 @@ def read_box(lines, cursor, rarity_of=lambda l: "Normal"):
             continue
         if l.y - (last.y + last.h) > max(45, last.h * 3.2):
             break
-        last = l
-        t = _clean(l.text).lower().replace("o/o", "%")
+        prev, last = last, l
+        t = _clean(re.sub(r"[iIl1]\)", "d", l.text)).lower().replace("o/o", "%")       # o OCR lê D como I)
         if t == "corrupted":
             b.corrupted = True
             continue
@@ -303,10 +311,17 @@ def read_box(lines, cursor, rarity_of=lambda l: "Normal"):
         if good and not re.match(r"1\d% more rarity", t):   # "10-20% more Rarity" vem junto com armadilha
             b.good.append(good)
             b.suffixes += 1
-        elif any(re.search(rx, t) for rx in MEH):
+            continue
+        if any(re.search(rx, t) for rx in MEH):
             b.suffixes += 1
         elif bad or any(re.search(rx, t) for rx in PREFIX):
             b.prefixes += 1
+        elif abs(l.cx - title.cx) > title.h * 0.6 or len(t) < 8 or l.y - prev.y > title.h * 3:
+            continue                                 # texto solto do cenário
+        else:
+            b.unknown += 1                           # modificador novo ou mal lido: mostra como está no jogo
+        if not bad:
+            b.plain.append(next((why for rx, why in PLAIN if re.search(rx, t)), t))
     if b.mods <= 2 and (of or len(words) > bool(kind)):      # o nome de um baú mágico conta os afixos dele
         b.suffixes = max(b.suffixes, bool(of))
         b.prefixes = max(b.prefixes, len(words) > bool(kind))
@@ -341,7 +356,10 @@ def box_panel(b, price):
     p = Panel(b.name, "ABRA ASSIM", sub={"Normal": "Normal, sem modificadores", "Magic": "Mágico",
                                          "Rare": "Raro"}[b.rarity] + (" · corrompido" if b.corrupted else "")
               + (" · não identificado" if b.unidentified else ""))
-    p.rows = [(g[0].upper() + g[1:], "bom", "", "good") for g in b.good]
+    if b.mods and not b.unidentified:
+        p.sub += f" · {b.mods} modificador" + ("es" if b.mods > 1 else "")
+    p.rows = [(t[0].upper() + t[1:], tag, "", lv) for found, tag, lv in (
+        (b.good, "bom", "good"), (b.danger, "cuidado", "bad"), (b.plain, "neutro", "info")) for t in dict.fromkeys(found)]
     if b.corrupted:
         p.notes.append(("info", "Corrompido: não aceita mais currency."))
     elif b.unidentified and (b.kind in RICH or b.kind in FAIR):
@@ -383,8 +401,6 @@ def box_panel(b, price):
             p.notes.append(("info", f"Baú de {what}: não compensa gastar Regal, Exalted ou Vaal nele."))
     elif b.kind or not b.good:
         p.notes.append(("info", "Esse tipo de baú raramente paga a currency gasta. Guarde para o Researcher's Strongbox."))
-    if b.danger:
-        p.notes.append(("bad", "Cuidado: " + ", ".join(dict.fromkeys(b.danger)) + "."))
     if not b.corrupted:
         p.notes.append(("info", "Conselho por regra de guias da comunidade; não há chance oficial para baús."))
     return p

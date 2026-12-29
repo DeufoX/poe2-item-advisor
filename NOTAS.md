@@ -1,4 +1,2 @@
-- Baú (strongbox) identificado: o programa agora reconhece o nome com os modificadores, como "Frosted Armourer's Strongbox of Ascendance".
-- Baú mágico que larga currency, sem modificador bom: a sugestão passa a ser Orb of Alchemy.
-- Baú não identificado: diz se vale usar um Scroll of Wisdom antes ou se dá para abrir direto.
-- Monstro de essência: avisa que a Vaal Orb pode soltar o monstro na hora. As essências dele caem do mesmo jeito.
+- Baú (strongbox): a janelinha agora lista todos os modificadores, marcados como bom, cuidado ou neutro, e diz quantos são. Assim dá para ver o que cada currency acrescentou.
+- O aviso de muito monstro não falha mais quando a leitura erra uma letra.
