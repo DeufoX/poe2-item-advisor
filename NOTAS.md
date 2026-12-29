@@ -1,2 +1,1 @@
-- Baú (strongbox): "more Rarity" que vem junto com uma armadilha agora aparece como "um pouco mais de raridade", e não como limite de tipo de item. Modificador de duas linhas conta como um só.
-- Researcher's Strongbox raro: o programa avisa quando o próximo Exalted deve trazer um modificador bom.
+- Baú (strongbox): o programa agora olha o ícone do Exalted embaixo do baú para saber se ainda cabe modificador, em vez de supor um limite de 6.

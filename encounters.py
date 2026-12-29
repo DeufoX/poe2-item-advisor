@@ -62,7 +62,21 @@ ICONS = {
         "pEo7Ww4NaB4UtWtGkUItpUMrsV5KyVc9ylRDLiUfR0EydT0xm003dSQhfygc1Vw5tUo2u0c0vW5Sky4bs3JXKCIaYldLukMzkjs0"
         "Ww4HUxANfCUanjkokjgjokk2t047zW5THh4VKiEhZx8idy4mMg0IPAwIQRILOwsGRAsLgSwjbTcsgiwgGBcSHxkVSRwmMRMOchoV"
         "VxYRUhYMWx0RYh4YGwoGUhANMxIPFhcRGxURPh8iq09JbywjiCoijjgjnzQnfDswrF87hy0lCgsKFBMQGxURCwwKVicrWDAlKhgR"
-        "MxUPJA8MQScoXighFxAMCAoIEA8MGRMNDAwHDg4JCwwHDAwIDg0KCgoHCwoHCwsGDAwGDQwHEA8K")}
+        "MxUPJA8MQScoXighFxAMCAoIEA8MGRMNDAwHDg4JCwwHDAwIDg0KCgoHCwoHCwsGDAwGDQwHEA8K"),
+    "alchemy": (
+        "TEg5ODQlQz4vSUUzSEMvRkAuSUMyS0M0TkU3RUAuQTsuQj8uOzcrFBQPKyofUEg9Wk07v7OSf3JWPjsyFxYTGxoWFRMQKScgNTAk"
+        "KCUdbWVPT0QwXk87eWRBrZl1dm9dZmlkGhoXFhQRJCEbNCsgNzQqMiocQzYqWUsxinJObF1CTD4ub2NJPTQoFhQSIRwZNi4jKykh"
+        "NTIkU0s5V0gyfmlIkn9emIBcbV1FVFFDFhQSIBwYOC8kOTgtIyUfOjYsgWxLiXFLbl08lW8+wJ9nYldHLzAuHBoWLiYcLywlNjIk"
+        "OjIncV9Af2lEWEUwY04wdFo1hGtDNDEmFxURMiogJCUfTUxIMS4lRDcnZFQ9ZVA2TTojOyoTQTAWISIgEhEOLSUdExQRTk5SYWJj"
+        "GxYMMCkgUUApRzkmMyYZRDckIScpDw4NKyMbDQ0LGxsYLzM2UVhdT0pJRDIhJx4UJB4SJSIYDg0JDw0NKSQbCwoJCwsJDAwKGh4f"
+        "OD0/QkRIJywvISAbCQsICQgGCgkIKSUYFRMOFxQOFhQPFRQQFBQOERAOERANEhIPFRIMFRMNExIN"),
+    "regal": (
+        "QTssPDYpRD4vSkM0SEEyR0EyTEMySkM0SkQ2RkAzQDssSEEyKCUcFhUUQUVeRFuEY2yZamiLW1lfT0Y9OzcuGBgTEhMMPDUrIyAX"
+        "R0teYXKWVWR9cYCjdXWSl4V+rJ1+tKCCdWBHFhURMywlIx8XVl1/eJfcVXKiYHOXcHZ/fHZ8kINxnI1zo4pnSDstLykfJCIXUFl0"
+        "X4/SYJDZVWB2c2VXiX5nd2pPbFxEVUc2bF08LCceIyEZZHaVTnKkMDVKRFp0a2NdQTcgmoJUjWpCXEYoTkIrIyAYIh8deJDFSWuk"
+        "VHevTlVuZFxmTD8mTzwgU0AlUkEnKiUZHhwWISAeYXaoS26dWYnCSVR1T1Z+alc/eFs0Y1I6cF47GhcQFxYSHx4fUGqdNVeFMFJ2"
+        "Ji85OT1NRzkmalQyXVA1YlI1DQ0JFxQSGxUTGSA1HSk7GxwnFhITJR8aRDQhVkQpV0YrHhwTCgsGFxMSGhcSCgkHCwwHCwwHCwwH"
+        "DQ0MGxsXPjQkQTUjCwsJCQkFEg4LHRoPFBMOFhMOFhMNFhMNFBMPEA8LEhIOEhINExIMFRUOFhMQ")}
 ICON_SIZE, ICON_DOWN, ICON_SIDE = 52 / 563, 54.5 / 563, 31.5 / 563      # em relação à largura da frase do monstro
 
 
@@ -76,24 +90,45 @@ def _norm(raw):
 _ICONS = {k: _norm(base64.b64decode(v)) for k, v in ICONS.items()}
 
 
+def _scores(img, cx, cy, size):
+    """{ícone: semelhança} do quadradinho com centro em (cx, cy)."""
+    box = tuple(round(v) for v in (cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2))
+    if box[0] < 0 or box[1] < 0 or box[2] > img.width or box[3] > img.height:
+        return {}
+    px = _norm(img.crop(box).resize((12, 12), Image.BOX).tobytes())
+    return {name: sum(a * b for a, b in zip(px, tpl)) for name, tpl in _ICONS.items()}
+
+
 def read_icons(img, mark, floor=0.72):
     """{'exalted', 'vaal'} que aparecem embaixo da frase do monstro (um no meio, ou dois lado a lado)."""
-    w = mark.w
-    size, found = w * ICON_SIZE, {}
-    img = img.convert("RGB")
+    w, found, img = mark.w, {}, img.convert("RGB")
     for side in (0, -1, 1):
         for dx in (-0.006, 0, 0.006):
             for dy in (-0.008, -0.004, 0, 0.004, 0.008):
-                cx, cy = mark.cx + w * (side * ICON_SIDE + dx), mark.cy + w * (ICON_DOWN + dy)
-                box = tuple(round(v) for v in (cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2))
-                if box[0] < 0 or box[1] < 0 or box[2] > img.width or box[3] > img.height:
-                    continue
-                px = _norm(img.crop(box).resize((12, 12), Image.BOX).tobytes())
-                for name, tpl in _ICONS.items():
-                    score = sum(a * b for a, b in zip(px, tpl))
-                    if score > found.get(name, (0,))[0]:
-                        found[name] = (score, side)
-    return {n for n, (score, _) in found.items() if score >= floor}
+                for n, v in _scores(img, mark.cx + w * (side * ICON_SIDE + dx), mark.cy + w * (ICON_DOWN + dy),
+                                    w * ICON_SIZE).items():
+                    found[n] = max(found.get(n, 0), v)
+    return {n for n, v in found.items() if v >= floor} & {"exalted", "vaal"}
+
+
+def read_box_icons(img, b, ui, floor=0.72):
+    """Ícones embaixo do quadro do baú. ui: tamanho da interface (1 = tela de 1440 de altura)."""
+    size, img = 52 * ui, img.convert("RGB")
+    found = {}
+    for side in (0, -31.5, 31.5):                    # um no meio, ou dois lado a lado
+        best = (0, 0, 0)
+        for dy in range(26, 100, 4):                 # procura descendo a partir da última linha...
+            for dx in range(-20, 21, 4):             # (a leitura às vezes sai um pouco torta)
+                x, y = b.last.cx + (side + dx) * ui, b.last.cy + dy * ui
+                best = max(best, (max(_scores(img, x, y, size).values(), default=0), x, y))
+        if best[0] < 0.4:
+            continue
+        for k in (0.96, 1, 1.04):                    # ...e acerta a posição onde ficou mais parecido
+            for dx in (-2, 0, 2):
+                for dy in (-3, -1.5, 0, 1.5, 3):
+                    for n, v in _scores(img, best[1] + dx * ui, best[2] + dy * ui, size * k).items():
+                        found[n] = max(found.get(n, 0), v)
+    return {n for n, v in found.items() if v >= floor}
 
 
 def tier(name):
@@ -261,11 +296,14 @@ class Box:
     good: list = field(default_factory=list)
     danger: list = field(default_factory=list)
     plain: list = field(default_factory=list)        # nem bom nem perigoso
+    lines: int = 0                   # linhas lidas no quadro
     unknown: int = 0
     prefixes: int = 0
     suffixes: int = 0
     corrupted: bool = False
     title: object = None             # linha do nome na tela
+    last: object = None              # última linha do quadro
+    icons: object = None             # currencies que o jogo deixa usar (read_box_icons); None = não olhou
     unidentified: bool = False       # falta identificar: há modificador escondido
 
     @property
@@ -298,7 +336,9 @@ def read_box(lines, cursor, rarity_of=lambda l: "Normal"):
         if l.y - (last.y + last.h) > max(45, last.h * 3.2):
             break
         prev, last = last, l
-        t = _clean(re.sub(r"[iIl1]\)", "d", l.text)).lower().replace("o/o", "%")       # o OCR lê D como I)
+        b.lines += 1
+        t = _clean(re.sub(r"[iIl1]\)", "d", l.text)).lower()
+        t = re.sub(r"[o0°]/[o0]", "%", t)            # o OCR lê D como I)
         if t == "corrupted":
             b.corrupted = True
             continue
@@ -330,6 +370,11 @@ def read_box(lines, cursor, rarity_of=lambda l: "Normal"):
             b.unknown += 1                           # modificador novo ou mal lido: mostra como está no jogo
         if not bad:
             b.plain.append(next((why for rx, why in PLAIN if re.search(rx, t)), t))
+    b.last = last
+    text = " ".join(re.sub(r"[o0°]/[o0]", "%", _clean(l.text).lower()) for l in lines if title.y < l.y <= last.y)
+    both = [re.search(rx, text) for rx in (r"(\d+)\s?% more rarity", r"(\d+)\s?% increased rarity of items dropped")]
+    if all(both) and int(both[0][1]) > int(both[1][1]) + 45:
+        b.suffixes += 1                              # o jogo soma na mesma linha: são dois modificadores de raridade
     if b.mods <= 2 and (of or len(words) > bool(kind)):      # o nome de um baú mágico conta os afixos dele
         b.suffixes = max(b.suffixes, bool(of))
         b.prefixes = max(b.prefixes, len(words) > bool(kind))
@@ -339,8 +384,9 @@ def read_box(lines, cursor, rarity_of=lambda l: "Normal"):
     return b
 
 
-def read_box_screen(img, lines, cursor):
+def read_box_screen(img, lines, cursor, ui=None):
     """Acha o baú nas linhas já lidas e lê de novo só o quadro dele, para não faltar modificador."""
+    ui = ui or img.height / 1440
     b = read_box(lines, cursor, lambda l: ground_reader._rarity_from_color(img, l))
     if b is None:
         return None
@@ -348,10 +394,12 @@ def read_box_screen(img, lines, cursor):
     x, y = max(0, int(t.cx - t.h * 22)), max(0, int(t.y - t.h * 2))
     crop = img.crop((x, y, min(img.width, int(t.cx + t.h * 22)), min(img.height, int(t.y + t.h * 24))))
     again = read_box(ocr.read_lines(crop), (t.cx - x, t.cy - y), lambda l: ground_reader._rarity_from_color(crop, l))
-    if again and again.kind == b.kind and again.mods >= b.mods:
+    if again and again.kind == b.kind and again.lines >= b.lines:
         again.corrupted |= b.corrupted
         again.unidentified |= b.unidentified
+        again.icons = read_box_icons(crop, again, ui)
         return again
+    b.icons = read_box_icons(img, b, ui)
     return b
 
 
@@ -392,13 +440,16 @@ def box_panel(b, price):
         elif b.rarity == "Magic":
             p.head = f"JOGUE {cost('Regal Orb').upper()}"
             p.notes.append(("good", "Mantém o que é bom, vira raro e ganha mais um modificador. Depois aperte o botão de novo."))
-        elif b.suffixes < 3 and b.mods < 6:
+        elif "exalted" in (b.icons or ()) or b.mods < 6:                 # já vimos baú com 7 modificadores
             p.head = f"JOGUE {cost('Exalted Orb').upper()}"
-            p.notes.append(("good", f"Ainda cabe modificador bom ({b.suffixes} de 3 sufixos)" + (
-                ", e os ruins já estão cheios: o próximo deve ser um dos que rendem." if b.prefixes >= 3 and not b.unknown
-                else ". Pode vir um deles ou uma armadilha.") + " Depois aperte o botão de novo."))
+            p.notes.append(("good", "Ainda cabe modificador" + (
+                ". As armadilhas já estão cheias: o próximo deve ser um dos que rendem."
+                if b.prefixes >= 3 and not b.unknown else ": pode vir um dos que rendem ou uma armadilha.")
+                + " Depois aperte o botão de novo."
+                + ("" if "exalted" in (b.icons or ()) else " Se o ícone dele não aparecer embaixo do baú, abra assim.")))
         else:
-            p.notes.append(("info", f"Já está cheio. {cost('Vaal Orb')} é só aposta: não há chance publicada."))
+            p.notes.append(("info", "O ícone do Exalted não aparece embaixo do baú: ele já está cheio (ou você está sem "
+                                    "Exalted)."))
     elif b.kind in FAIR:
         if b.rarity == "Normal":
             p.head = f"JOGUE {cost('Orb of Transmutation').upper()}"
@@ -421,6 +472,11 @@ def find(img, lines, cursor, names, pricer):
     if found:
         return essence_panel(found, corrupted, pricer, read_icons(img, mark))
     b = read_box_screen(img, lines, cursor)
+    if b is None:                                    # o fundo às vezes atrapalha a leitura da tela inteira
+        r = img.height
+        x, y = max(0, int(cursor[0] - r * 0.45)), max(0, int(cursor[1] - r * 0.4))
+        near = img.crop((x, y, min(img.width, int(cursor[0] + r * 0.45)), min(img.height, int(cursor[1] + r * 0.1))))
+        b = read_box_screen(near, ocr.read_lines(near), (cursor[0] - x, cursor[1] - y), img.height / 1440)
     if b:
         pricer.load_ninja()
         return box_panel(b, pricer.ninja_value)
