@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from PIL import Image
 
 import ground_reader
+import ocr
 
 
 @dataclass
@@ -194,6 +195,8 @@ def essence_panel(found, corrupted, pricer, icons=None):
         if any(t == "Greater" for t, _ in values) and pools.get("Corrupted"):
             p.notes.append(("info", "Raro (~1%): uma Greater vira corrompida (média de "
                                     f"{ex(statistics.mean(pools['Corrupted']))})."))
+        p.notes.append(("info", "Ela pode soltar o monstro na hora (~35%): as essências continuam suas, só fique pronto "
+                                "para a luta."))
         p.notes.append(("info", "Chances da Vaal Orb: estimativa da comunidade, não oficial. Não quer apostar? Abra assim."))
         return p
     p.head = "ABRA ASSIM"
@@ -228,8 +231,9 @@ DANGER = [(r"^explodes", "explode ao abrir"), (r"detonates nearby corpses", "exp
           (r"lightning storms", "solta tempestade de raio"), (r"chaos barrages", "solta projéteis de caos"),
           (r"caustic ground", "deixa chão venenoso"), (r"winter hags", "maldição das Winter Hags"),
           (r"hex curse", "amaldiçoa você"), (r"rogue exiles?", "vem com um Rogue Exile"),
-          (r"stream of monsters", "vem muito monstro"), (r"packs of rare monsters", "vem com monstros raros")]
-PREFIX = [r"summons skeletons", r"guarded by", r"revives nearby", r"contained non-unique", r"contained magic and rare",
+          (r"stream of monsters", "vem muito monstro"), (r"packs of rare monsters", "vem com monstros raros"),
+          (r"guarded (?:by )?\(?([6-9]|1\d)\b.*packs of monsters", "vem muito monstro")]
+PREFIX = [r"summons skeletons", r"^guarded\b", r"revives nearby", r"contained non-unique", r"contained magic and rare",
           r"precursor tablets", r"chance to be upgraded", r"guarding rare monsters"]
 RICH = ("researcher",)                               # larga currency
 FAIR = ("ornate", "cartographer")
@@ -246,6 +250,8 @@ class Box:
     prefixes: int = 0
     suffixes: int = 0
     corrupted: bool = False
+    title: object = None             # linha do nome na tela
+    unidentified: bool = False       # falta identificar: há modificador escondido
 
     @property
     def mods(self):
@@ -267,7 +273,7 @@ def read_box(lines, cursor, rarity_of=lambda l: "Normal"):
            and abs(l.cx - title.cx) > title.h * 3):
         return None                                  # o mouse está em outro rótulo: é um item no chão
     kind = (BOX.match(_clean(title.text)).group(1) or "").strip().lower().removesuffix("'s")
-    b = Box(_clean(title.text).title().replace("'S", "'s"), kind, "Normal")
+    b = Box(title=title, name=_clean(title.text).title().replace("'S", "'s"), kind=kind, rarity="Normal")
     last = title
     for l in sorted((l for l in lines if l.y > title.y), key=lambda l: l.y):
         if abs(l.cx - title.cx) > title.h * 3:
@@ -278,6 +284,9 @@ def read_box(lines, cursor, rarity_of=lambda l: "Normal"):
         t = _clean(l.text).lower().replace("o/o", "%")
         if t == "corrupted":
             b.corrupted = True
+            continue
+        if difflib.SequenceMatcher(None, t, "unidentified").ratio() > 0.85:
+            b.unidentified = True
             continue
         good = next((why for rx, why in GOOD if re.search(rx, t)), None)
         bad = next((why for rx, why in DANGER if re.search(rx, t)), None)
@@ -296,6 +305,22 @@ def read_box(lines, cursor, rarity_of=lambda l: "Normal"):
     return b
 
 
+def read_box_screen(img, lines, cursor):
+    """Acha o baú nas linhas já lidas e lê de novo só o quadro dele, para não faltar modificador."""
+    b = read_box(lines, cursor, lambda l: ground_reader._rarity_from_color(img, l))
+    if b is None:
+        return None
+    t = b.title
+    x, y = max(0, int(t.cx - t.h * 22)), max(0, int(t.y - t.h * 2))
+    crop = img.crop((x, y, min(img.width, int(t.cx + t.h * 22)), min(img.height, int(t.y + t.h * 24))))
+    again = read_box(ocr.read_lines(crop), (t.cx - x, t.cy - y), lambda l: ground_reader._rarity_from_color(crop, l))
+    if again and again.kind == b.kind and again.mods >= b.mods:
+        again.corrupted |= b.corrupted
+        again.unidentified |= b.unidentified
+        return again
+    return b
+
+
 def box_panel(b, price):
     """price(nome) -> valor em Exalted ou None."""
     def cost(name):
@@ -303,10 +328,18 @@ def box_panel(b, price):
         return f"{name} ({ex(v)})" if v else name
     what = LATIN.get(b.kind)
     p = Panel(b.name, "ABRA ASSIM", sub={"Normal": "Normal, sem modificadores", "Magic": "Mágico",
-                                         "Rare": "Raro"}[b.rarity] + (" · corrompido" if b.corrupted else ""))
+                                         "Rare": "Raro"}[b.rarity] + (" · corrompido" if b.corrupted else "")
+              + (" · não identificado" if b.unidentified else ""))
     p.rows = [(g[0].upper() + g[1:], "bom", "", "good") for g in b.good]
     if b.corrupted:
         p.notes.append(("info", "Corrompido: não aceita mais currency."))
+    elif b.unidentified and (b.kind in RICH or b.kind in FAIR):
+        p.head = "USE UM SCROLL OF WISDOM"
+        p.notes.append(("good", "Não identificado: há modificador escondido, e o jogo só deixa jogar outra currency "
+                                "depois de identificar. Depois aperte o botão de novo."))
+    elif b.unidentified:
+        p.notes.append(("info", "Não identificado: um Scroll of Wisdom só mostra o modificador escondido. Nesse tipo "
+                                "de baú não compensa gastar currency, então dá para abrir direto."))
     elif b.kind in RICH:
         p.level = "good"
         if b.rarity == "Normal":
@@ -347,7 +380,7 @@ def find(img, lines, cursor, names, pricer):
     found, corrupted, mark = read_essences(lines, names)
     if found:
         return essence_panel(found, corrupted, pricer, read_icons(img, mark))
-    b = read_box(lines, cursor, lambda l: ground_reader._rarity_from_color(img, l))
+    b = read_box_screen(img, lines, cursor)
     if b:
         pricer.load_ninja()
         return box_panel(b, pricer.ninja_value)

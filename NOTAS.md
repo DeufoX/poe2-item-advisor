@@ -1,2 +1,2 @@
-- Monstro de essência: o programa agora olha os ícones embaixo do monstro e mostra só o próximo passo. Depois de usar o Exalted, ele diz se vale a Vaal Orb ou se é melhor abrir assim.
-- A conta do Exalted agora considera que a essência nova pode ser Perfect, não só Greater.
+- Baú (strongbox) não identificado: o programa agora percebe e diz se vale usar um Scroll of Wisdom antes ou se dá para abrir direto. Também avisa quando vem muito monstro.
+- Monstro de essência: avisa que a Vaal Orb pode soltar o monstro na hora. As essências dele caem do mesmo jeito.
