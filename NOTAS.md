@@ -1,2 +1,2 @@
-- Baú (strongbox): a janelinha agora lista todos os modificadores, marcados como bom, cuidado ou neutro, e diz quantos são. Assim dá para ver o que cada currency acrescentou.
-- O aviso de muito monstro não falha mais quando a leitura erra uma letra.
+- Baú (strongbox): "more Rarity" que vem junto com uma armadilha agora aparece como "um pouco mais de raridade", e não como limite de tipo de item. Modificador de duas linhas conta como um só.
+- Researcher's Strongbox raro: o programa avisa quando o próximo Exalted deve trazer um modificador bom.

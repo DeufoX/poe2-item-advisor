@@ -227,6 +227,10 @@ GOOD = [        # sufixos que rendem: (texto do jogo, explicação)
     (r"contains " + N + r" ?additional unusual tablets", "traz tablets a mais"),
     (r"\+?" + N + r" ?chest l[ei]v", "itens de nível maior"),
 ]
+# segunda linha de um modificador que já foi contado: mostra, mas não conta de novo
+SECOND = [(r"^\D?(1[0-9il]|[il]\d|20)\s?% more rarity", "um pouco mais de raridade", "good"),   # vem com uma armadilha
+          (r"rarity of items dropped", "monstros largam itens mais raros", "good"),
+          (r"effectiveness of strongbox", "monstros mais fortes", "danger")]
 MEH = [r"contains identified items", r"contained items have .*(quality|sockets)"]
 DANGER = [(r"^explodes", "explode ao abrir"), (r"detonates nearby corpses", "explode os corpos em volta"),
           (r"ice nova", "solta Ice Nova"), (r"freezes you", "congela você"), (r"firestorm", "solta Firestorm"),
@@ -308,7 +312,11 @@ def read_box(lines, cursor, rarity_of=lambda l: "Normal"):
         implicit, first = first and IMPLICIT.match(t), False
         if implicit:
             continue
-        if good and not re.match(r"1\d% more rarity", t):   # "10-20% more Rarity" vem junto com armadilha
+        second = next(((why, lv) for rx, why, lv in SECOND if re.search(rx, t)), None)
+        if second:
+            getattr(b, second[1]).append(second[0])
+            continue
+        if good:
             b.good.append(good)
             b.suffixes += 1
             continue
@@ -386,8 +394,9 @@ def box_panel(b, price):
             p.notes.append(("good", "Mantém o que é bom, vira raro e ganha mais um modificador. Depois aperte o botão de novo."))
         elif b.suffixes < 3 and b.mods < 6:
             p.head = f"JOGUE {cost('Exalted Orb').upper()}"
-            p.notes.append(("good", f"Ainda cabe modificador bom ({b.suffixes} de 3 sufixos). Os que rendem são sempre "
-                                    "sufixos."))
+            p.notes.append(("good", f"Ainda cabe modificador bom ({b.suffixes} de 3 sufixos)" + (
+                ", e os ruins já estão cheios: o próximo deve ser um dos que rendem." if b.prefixes >= 3 and not b.unknown
+                else ". Pode vir um deles ou uma armadilha.") + " Depois aperte o botão de novo."))
         else:
             p.notes.append(("info", f"Já está cheio. {cost('Vaal Orb')} é só aposta: não há chance publicada."))
     elif b.kind in FAIR:
