@@ -251,19 +251,27 @@ def used_kinds(stages, defences=()):
     return weapons, set(defences) | defs        # só some o que você não marcou e o guia também não usa
 
 
-def weak_blocks(stages, defences=(), char_level=None):
+STRICT_ILVL = 82                    # modo restrito: só a base branca/mágica do nível máximo costuma valer
+
+
+def weak_blocks(stages, defences=(), char_level=None, strict=False):
     """Blocos que escondem o equipamento fraco para a classe. Vêm depois dos destaques do programa."""
     import craft
     valid, _ = _valid_names()
     weapons, defs = used_kinds(stages, defences)
     out, info = [], []
     # item excepcional (qualidade/soquetes) e de tier alto continua aparecendo
-    plain = ["Quality 0", "Sockets <= 1", "Corrupted False", "UnidentifiedItemTier <= 3"]
+    plain = ["Quality 0", "Sockets <= 1", "Corrupted False", f"UnidentifiedItemTier <= {4 if strict else 3}"]
     low_rare = ["Rarity Rare", "Identified False"]
 
     def hide(comment, conds):
         for rar in (["Rarity Normal Magic"], low_rare):
             out.append(_block(comment, rar + plain + conds, STYLE_HIDE, "Hide"))
+    if strict:                      # o que sobrou de arma e armadura comum: quase sempre vale 1 ex ou menos
+        hide("modo restrito: equipamento comum", [f"Class == {_q(WEAPONS | ARMOURS)}"])
+        info.append("modo restrito: arma e armadura só aparecem se forem da build, de tier 5, com qualidade/soquetes "
+                    "extras ou base de topo de nível 82")
+        return out, info
     if weapons:                     # sem saber as armas da build, não esconde nenhuma
         other = WEAPONS - weapons
         hide("arma que a classe não usa", [f"Class == {_q(other)}"])
@@ -345,7 +353,7 @@ def build_blocks(pricer, profile=None, char_level=None, opts=None, base_txt=""):
             lst.sort(reverse=True)
             top = lst[0][0]
             best |= {n for req, n in lst[:2] if req >= top - 10}
-        ilvl = int(opts.get("craft_ilvl", 80))
+        ilvl = max(int(opts.get("craft_ilvl", 80)), STRICT_ILVL if opts.get("strict") else 0)
         if best:
             out.append(_block(f"base de craft de topo (ilvl {ilvl}+)",
                               ["Rarity Normal Magic", f"ItemLevel >= {ilvl}", f"BaseType == {_q(best)}"],
@@ -366,9 +374,10 @@ def build_blocks(pricer, profile=None, char_level=None, opts=None, base_txt=""):
             info.append(f"{len(ubases)} únicos da build")
         gear = {b for b in bases if _base_kind(b)[0] in WEAPONS | ARMOURS}
         if gear:
-            out.append(_block("base da build para craft (ilvl 75+)",
-                              ["Rarity Normal Magic", "ItemLevel >= 75", f"BaseType == {_q(gear)}"], STYLE_CRAFT))
-            info.append(f"{len(gear)} bases da build para craft (brancas/mágicas, ilvl 75+)")
+            low = STRICT_ILVL if opts.get("strict") else 75
+            out.append(_block(f"base da build para craft (ilvl {low}+)",
+                              ["Rarity Normal Magic", f"ItemLevel >= {low}", f"BaseType == {_q(gear)}"], STYLE_CRAFT))
+            info.append(f"{len(gear)} bases da build para craft (brancas/mágicas, ilvl {low}+)")
         if bases:
             conds = ["Rarity Rare", f"BaseType == {_q(bases)}"]
             if char_level:
@@ -408,7 +417,7 @@ def write(pricer, profile=None, char_level=None, opts=None, out_dir=None, cls=""
         return out
     files = [save(OUT_NAME, [], "")]
     if cls and opts.get("by_class", True):
-        extra, more = weak_blocks(stages, profile.defences if profile else (), char_level)
+        extra, more = weak_blocks(stages, profile.defences if profile else (), char_level, opts.get("strict"))
         files.append(save(class_file_name(cls), extra, f"\n# Classe: {cls.title()} (esconde o equipamento fraco)"))
         info += more
     return files, info, base_name

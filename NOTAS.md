@@ -1,1 +1,2 @@
-- Baú (strongbox): o programa agora olha o ícone do Exalted embaixo do baú para saber se ainda cabe modificador, em vez de supor um limite de 6.
+- Filtro de loot: novo modo restrito (aba Filtro). No arquivo da classe, arma e armadura só aparecem se forem da sua build, de tier 5, com qualidade ou soquetes extras, ou base de topo de nível 82. Currency, únicos, joias, anéis, amuletos e cintos continuam aparecendo.
+- Baú (strongbox): lê também quando o quadro é largo e o mouse está longe do nome, ou quando a barra de vida passa por cima do texto; mostra quantos grupos de monstros o modificador soma e traduz "1 additional Rune" e parecidos.

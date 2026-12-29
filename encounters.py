@@ -250,37 +250,36 @@ N = r"[\d(][\d()\-—–. ]*"
 # "Armourer's Strongbox"; identificado, o nome ganha os afixos: "Frosted Armourer's Strongbox of Ascendance"
 BOX = re.compile(r"^([a-z' -]*?)\bstrongbox( of [a-z' -]+)?$", re.I)
 KINDS = ("researcher", "arcane", "armourer", "blacksmith", "jeweller", "gemcutter", "cartographer", "ornate", "large")
-IMPLICIT = re.compile(r"^gu\S+ .{0,6}packs? .{0,4}monsters", re.I)     # todo baú tem: não é modificador
+IMPLICIT = re.compile(r"^gu.{2,8}?\d+\)?(?:packs?|of)(?!.*(?:magic|rare))", re.I)          # (sem os espaços)     # todo baú tem: não é modificador
 GOOD = [        # sufixos que rendem: (texto do jogo, explicação)
     (N + r"%? more quantity of contained", "mais quantidade de itens"),
     (N + r"%? more rarity of contained", "mais raridade nos itens"),
     (r"contains " + N + r" ?additional unique", "traz únicos a mais"),
     (r"contains " + N + r" ?additional exceptional", "traz bases excepcionais"),
-    (r"contains " + N + r" ?additional runes", "traz runas a mais"),
-    (r"contains " + N + r" ?additional djinn baryas", "traz Djinn Barya a mais"),
-    (r"contains " + N + r" ?additional inscribed ultimatums", "traz Inscribed Ultimatum a mais"),
-    (r"contains " + N + r" ?additional unusual tablets", "traz tablets a mais"),
+    (r"contains " + N + r" ?additional runes?\b", "traz runa a mais"),
+    (r"contains " + N + r" ?additional djinn baryas?", "traz Djinn Barya a mais"),
+    (r"contains " + N + r" ?additional inscribed ultimatums?", "traz Inscribed Ultimatum a mais"),
+    (r"contains " + N + r" ?additional unusual tablets?", "traz tablets a mais"),
     (r"\+?" + N + r" ?chest l[ei]v", "itens de nível maior"),
 ]
 # segunda linha de um modificador que já foi contado: mostra, mas não conta de novo
-SECOND = [(r"^\D?(1[0-9il]|[il]\d|20)\s?% more rarity", "um pouco mais de raridade", "good"),   # vem com uma armadilha
+SECOND = [(r"^\D?(1[0-9il]|[il]\d|20)\s?(?:%|96) more rarity", "um pouco mais de raridade", "good"),   # vem com uma armadilha
           (r"rarity of items dropped", "monstros largam itens mais raros", "good"),
           (r"effectiveness of strongbox", "monstros mais fortes", "danger")]
 MEH = [r"contains identified items", r"contained items have .*(quality|sockets)"]
 DANGER = [(r"^explodes", "explode ao abrir"), (r"detonates nearby corpses", "explode os corpos em volta"),
           (r"ice nova", "solta Ice Nova"), (r"freezes you", "congela você"), (r"firestorm", "solta Firestorm"),
           (r"ignites you", "põe fogo em você"), (r"volatile crags", "solta pedras que explodem"),
-          (r"lightning storms", "solta tempestade de raio"), (r"chaos barrages", "solta projéteis de caos"),
+          (r"lightning storms", "solta tempestade de raio"), (r"chaos barr\w+", "solta projéteis de caos"),
           (r"caustic ground", "deixa chão venenoso"), (r"^cursed by|winter hags", "maldição das Winter Hags"),
           (r"hex curse", "amaldiçoa você"), (r"rogue exiles?", "vem com um Rogue Exile"),
-          (r"stream of monsters", "vem muito monstro"), (r"packs of rare monsters", "vem com monstros raros"),
-          (r"\b([6-9]|1\d)\)?\s*packs? .{0,4}monsters", "vem muito monstro")]
+          (r"stream of monsters", "vem muito monstro"), (r"packs of rare monsters", "vem com monstros raros")]
 PREFIX = [r"summons skeletons", r"^guarded\b", r"packs? .{0,12}monsters", r"revives nearby", r"contained non-unique", r"contained magic and rare",
-          r"precursor tablets", r"chance to be upgraded", r"guarding rare monsters"]
+          r"precursor tablets?", r"chance to be upgraded", r"guarding rare monsters"]
 PLAIN = [(r"summons skeletons", "invoca esqueletos"), (r"packs? .{0,4}magic monsters", "vem com monstros mágicos"),
          (r"packs? .{0,4}monsters", "vem com mais monstros"), (r"camou?flaged monsters", "vem com monstros escondidos"),
          (r"revives nearby", "revive os monstros em volta"), (r"guarding rare monsters", "monstros raros mais fortes"),
-         (r"precursor tablets", "traz um Precursor Tablet a mais"), (r"chance to be upgraded", "chance de melhorar orbs"),
+         (r"precursor tablets?", "traz um Precursor Tablet a mais"), (r"chance to be upgraded", "chance de melhorar orbs"),
          (r"contains identified", "itens já identificados"), (r"items have .*quality", "itens com qualidade"),
          (r"items have .*sockets", "itens com mais sockets"), (r"contained", "limita o tipo de item")]
 RICH = ("researcher",)                               # larga currency
@@ -317,7 +316,7 @@ def _under(l, cursor):
 
 def read_box(lines, cursor, rarity_of=lambda l: "Normal"):
     """O baú perto do mouse, ou None."""
-    titles = [l for l in lines if BOX.match(_clean(l.text)) and abs(l.cx - cursor[0]) < max(l.w, l.h * 12)
+    titles = [l for l in lines if BOX.match(_clean(l.text)) and abs(l.cx - cursor[0]) < max(l.w, l.h * 30)
               and abs(l.cy - cursor[1]) < l.h * 25]
     if not titles:
         return None
@@ -331,7 +330,7 @@ def read_box(lines, cursor, rarity_of=lambda l: "Normal"):
     b = Box(title=title, name=_clean(title.text).title().replace("'S", "'s"), kind=kind, rarity="Normal")
     last, first = title, True
     for l in sorted((l for l in lines if l.y > title.y), key=lambda l: l.y):
-        if abs(l.cx - title.cx) > title.h * 3:
+        if abs(l.cx - title.cx) > title.h * 3.6:
             continue
         if l.y - (last.y + last.h) > max(45, last.h * 3.2):
             break
@@ -346,10 +345,18 @@ def read_box(lines, cursor, rarity_of=lambda l: "Normal"):
             b.unidentified = True
             continue
         good = next((why for rx, why in GOOD if re.search(rx, t)), None)
+        extra = re.match(r"contains " + N + r" ?additional (.+)", t)
+        if extra and not good and "precursor" not in t:      # prêmio que não está na lista: diz qual é
+            good = f"traz a mais: {extra[extra.lastindex].title()}"
         bad = next((why for rx, why in DANGER if re.search(rx, t)), None)
+        packs = re.search(r"(\d+)\)?\s*(?:packs?\b|of\b)(?!.*(magic|rare))", t) if t.startswith("gu") else None
+        if packs:                                    # o baú já vem com alguns; o modificador soma mais
+            bad = f"{'vem com' if first else 'mais'} {packs[1]} grupos de monstros"
+        # "first" só cai na linha dos monstros: texto do cenário atrás do quadro pode vir antes dela
         if bad:
             b.danger.append(bad)
-        implicit, first = first and IMPLICIT.match(t), False
+        implicit = first and IMPLICIT.match(t.replace(" ", ""))
+        first = first and not implicit
         if implicit:
             continue
         second = next(((why, lv) for rx, why, lv in SECOND if re.search(rx, t)), None)
@@ -372,7 +379,8 @@ def read_box(lines, cursor, rarity_of=lambda l: "Normal"):
             b.plain.append(next((why for rx, why in PLAIN if re.search(rx, t)), t))
     b.last = last
     text = " ".join(re.sub(r"[o0°]/[o0]", "%", _clean(l.text).lower()) for l in lines if title.y < l.y <= last.y)
-    both = [re.search(rx, text) for rx in (r"(\d+)\s?% more rarity", r"(\d+)\s?% increased rarity of items dropped")]
+    both = [re.search(rx, text) for rx in (r"(\d{2,3}?)\s?(?:%|96) more rarity",
+                                                r"(\d{2,3}?)\s?(?:%|96) increased rarity of items dropped")]
     if all(both) and int(both[0][1]) > int(both[1][1]) + 45:
         b.suffixes += 1                              # o jogo soma na mesma linha: são dois modificadores de raridade
     if b.mods <= 2 and (of or len(words) > bool(kind)):      # o nome de um baú mágico conta os afixos dele

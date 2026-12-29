@@ -127,7 +127,9 @@ sozinho — não mexa no mouse uns segundos). O scan do mercado faz isso antes d
   a classe não usa, defesas que a build não usa e bases antigas. Nenhum dos dois esconde currency
   (só o Scroll of Wisdom, do nível 65 em diante; dá para desligar na aba).
   O da classe nunca esconde únicos, joias, anéis, amuletos, cintos, itens com qualidade/soquetes extras nem raros de
-  tier alto. No jogo: Opções → Jogo → Filtro de itens → escolha um deles. Ao gerar de novo, clique em Recarregar.
+  tier alto. Quer encher menos o inventário? Ligue o "Modo restrito": no arquivo da classe, arma e armadura só
+  aparecem se forem da build, de tier 5, com qualidade/soquetes extras ou base de topo de nível 82.
+  No jogo: Opções → Jogo → Filtro de itens → escolha um deles. Ao gerar de novo, clique em Recarregar.
   Trocou de personagem? Escolha a build dele no programa (gera o filtro da classe) e troque o filtro no jogo.
 • Sessão: lê o log do jogo (Client.txt) e mostra tempo por mapa, mapas feitos, mortes, tempo parado em
   hideout/cidade e quanto valeram os itens avaliados em cada mapa. Preencha o saldo do começo e o atual para
