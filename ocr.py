@@ -1,5 +1,6 @@
 """OCR com o leitor de texto embutido no Windows (Windows.Media.Ocr). Só lê a tela, não manda nada pro jogo."""
 import asyncio
+import threading
 from dataclasses import dataclass
 
 from PIL import Image, ImageGrab, ImageOps
@@ -32,6 +33,7 @@ class Line:
 
 
 _engine = None
+_busy = threading.Lock()         # o leitor do Windows faz uma leitura por vez; a segunda espera
 
 
 def _get_engine():
@@ -75,7 +77,8 @@ def read_lines(img: Image.Image, scale: float = 2.0):
         big = img.resize((int(img.width * scale), int(img.height * scale)), Image.LANCZOS)
     # texto claro em fundo escuro: inverter e aumentar contraste ajuda o OCR
     big = ImageOps.autocontrast(ImageOps.invert(big.convert("RGB")))
-    res = asyncio.run(_recognize(big))
+    with _busy:
+        res = asyncio.run(_recognize(big))
     out = []
     for line in res.lines:
         words = list(line.words)
@@ -124,7 +127,8 @@ def read_words(img: Image.Image, scale: float = 2.5, invert: bool = True):
     big = big.convert("RGB")
     if invert:
         big = ImageOps.autocontrast(ImageOps.invert(big))
-    res = asyncio.run(_recognize(big))
+    with _busy:
+        res = asyncio.run(_recognize(big))
     out = []
     for li, line in enumerate(res.lines):
         for wd in line.words:

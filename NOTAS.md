@@ -1,3 +1,2 @@
-- Filtro de loot: o VERDE agora é só do que serve para a sua build. As outras cores são para vender ou avaliar.
-- Bases brancas e mágicas para vender (ciano) agora são escolhidas pelo preço no trade: só aparecem as que valem o mínimo de venda da sua configuração (5 ex por padrão). O programa consulta aos poucos, sem atrapalhar as suas buscas; a primeira vez leva mais de 1 hora.
-- Únicos: laranja quando a base pode trazer um único que vale (preços do poe.ninja); marrom quando é barato. Nenhum único fica escondido, porque todos servem para desencantar.
+- Apertar o botão de avaliar duas vezes seguidas não dá mais erro de leitura: a segunda leitura espera a primeira.
+- (1.5.17) Filtro de loot: VERDE = serve para a sua build; ciano = base que vende; laranja = único que pode valer; marrom = único para desencantar.
