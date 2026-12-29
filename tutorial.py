@@ -85,6 +85,10 @@ sozinho — não mexa no mouse uns segundos). O scan do mercado faz isso antes d
 • Item no chão: o jogo não copia; o programa lê a tela (confira os números).
 • Expedição (Runeshape Combinations): com a lista aberta, deixe o mouse no título dela e aperte o mesmo botão.
   O programa lê as opções, coloca o preço e diz qual pegar.
+• Monstro de essência: mouse em cima do monstro preso, com a janelinha dele aparecendo, e o mesmo botão. Diz quanto
+  valem as essências e se compensa jogar Exalted ou Vaal Orb. As chances da Vaal Orb são estimativa da comunidade.
+• Baú (strongbox): mouse em cima do baú e o mesmo botão. Lê os modificadores e diz se é melhor abrir assim ou jogar
+  Transmutation, Augmentation, Alchemy, Regal ou Exalted. Jogou uma currency? Aperte o botão de novo.
 • Uma tecla por clique, só quando você aperta (nada automático dentro do jogo).
 
 5) AS ABAS

@@ -1,0 +1,300 @@
+"""Monstro preso por essências e baú (strongbox): vale abrir assim ou jogar uma currency antes?
+
+O programa lê a janelinha que o jogo mostra (OCR da tela, no mesmo botão dos itens) e faz a conta com os preços do
+poe.ninja. Não clica em nada.
+
+As chances da Vaal Orb no monstro de essência são da comunidade (Game Rant/Maxroll, patch 0.5), não oficiais. Para o
+baú não há chance publicada: o conselho é por regra (tipo do baú e modificadores).
+"""
+import difflib
+import re
+import statistics
+from dataclasses import dataclass, field
+
+import ground_reader
+
+
+@dataclass
+class Panel:
+    """O que a janelinha mostra (Overlay.show_panel)."""
+    title: str
+    head: str
+    level: str = "good"                             # good / mid / bad / info
+    sub: str = ""
+    rows: list = field(default_factory=list)        # (texto, valor, nota, nível)
+    notes: list = field(default_factory=list)       # (nível, texto)
+
+
+def ex(v):
+    """Valor curto em Exalted, com uma casa quando é baixo."""
+    return f"{v:,.0f} ex".replace(",", ".") if abs(v) >= 10 else f"{v:.1f} ex".replace(".", ",")
+
+
+def _clean(text):
+    return re.sub(r"\s+", " ", text.replace("’", "'")).strip(" .,'\"*•")
+
+
+# ------------------------------------------------------------------ monstro de essência
+ESSENCE = re.compile(r"\bessence of\b", re.I)
+CORRUPTED = ("Essence of Hysteria", "Essence of Delirium", "Essence of Horror", "Essence of Insanity")
+NOT_NORMAL = CORRUPTED + ("Essence of the Abyss", "Essence of the Breach", "Essence of the Sanguar")
+FREE, REROLL, ADD, NOTHING, UPGRADE = 0.35, 0.35, 0.25, 0.04, 0.01      # Vaal Orb: estimativa da comunidade
+NEXT = {"Lesser": "", "": "Greater"}
+
+
+def tier(name):
+    first = name.split()[0]
+    return "Corrupted" if name in CORRUPTED else first if first in ("Lesser", "Greater", "Perfect") else ""
+
+
+def read_essences(lines, names):
+    """(essências, já corrompido) do monstro preso; ([], False) se a tela não mostra um."""
+    mark = next((l for l in lines if _is_mark(l.text)), None)
+    if mark is None:
+        return [], False
+    known = {n: o for n, o in names.items() if ESSENCE.search(n)}
+    found, corrupted = [], False
+    for l in sorted(lines, key=lambda l: l.y):
+        if not mark.y - mark.h * 22 < l.y < mark.y + mark.h * 6 or abs(l.cx - mark.cx) > mark.w * 0.6:
+            continue
+        t = _clean(l.text).lower()
+        if t == "corrupted":
+            corrupted = True
+        elif l.y < mark.y and ESSENCE.search(t):
+            hit = t if t in known else next(iter(difflib.get_close_matches(t, known, 1, 0.86)), None)
+            if hit and tier(known[hit]).lower() in ("", "corrupted", t.split()[0]):
+                found.append(known[hit])
+    return found, corrupted
+
+
+def _is_mark(text):
+    """ "The monster is imprisoned by powerful Essences." (itálico: o OCR erra algumas letras)."""
+    t = re.sub(r"[^a-z ]", "", text.lower())
+    return "powerful essence" in t and difflib.SequenceMatcher(
+        None, t, "the monster is imprisoned by powerful essences").ratio() > 0.7
+
+
+def essence_pools(pricer):
+    """{tier: [valor de cada essência]}; Corrupted = as quatro que saem da Vaal Orb."""
+    pools = {}
+    for r in pricer.ninja_rows:
+        if r["cat"] == "Essences" and ESSENCE.search(r["name"]) and (r["name"] not in NOT_NORMAL or r["name"] in CORRUPTED):
+            v = pricer.ninja_value(r["name"])
+            if v and (r.get("volume") or 0) / r["div"] >= 5:       # quase sem venda: o preço não é real
+                pools.setdefault(tier(r["name"]), []).append(v)
+    return pools
+
+
+def essence_math(values, pools, exalt, vaal):
+    """Ganho médio (já sem o custo) de usar Exalted e de usar Vaal Orb. values: [(tier, valor)]."""
+    mean = {t: statistics.mean(v) for t, v in pools.items() if v}
+    now = sum(v for _, v in values)
+    extra = mean.get("Greater", 0)                       # a essência que entra: conta como Greater
+    reroll = sum(mean.get(t, v) for t, v in values) - now
+    up = 0
+    greater = [v for t, v in values if t == "Greater"]
+    if greater:
+        up = mean.get("Corrupted", 0) - min(greater)
+    elif any(t in NEXT for t, _ in values):
+        up = sum(mean.get(NEXT[t], v) - v for t, v in values if t in NEXT)
+    return {"now": now, "exalt": extra - exalt, "exalt_typical": statistics.median(pools.get("Greater") or [0]),
+            "vaal": REROLL * reroll + ADD * extra + UPGRADE * up - vaal, "reroll": reroll}
+
+
+def essence_panel(found, corrupted, pricer):
+    pricer.load_ninja()
+    values = [(tier(n), pricer.ninja_value(n) or 0) for n in found]
+    exalt, vaal = pricer.ninja_value("Exalted Orb") or 1, pricer.ninja_value("Vaal Orb")
+    pools = essence_pools(pricer)
+    rows = sorted(((n, ex(v) if v else "sem preço", "", "good" if v >= 10 else "info" if v < 1 else "")
+                   for n, (_, v) in zip(found, values)), key=lambda r: -pricer_value(pricer, r[0]))
+    now = sum(v for _, v in values)
+    p = Panel("Monstro de essência", "", sub=f"As essências valem {ex(now)}", rows=rows)
+    if corrupted:
+        p.head = "PODE ABRIR: já está corrompido"
+        return p
+    if not pools.get("Greater") or not vaal:
+        p.head, p.level = "SEM PREÇO AGORA: não dá para fazer a conta", "info"
+        return p
+    m = essence_math(values, pools, exalt, vaal)
+    use_ex, use_vaal = m["exalt"] > exalt * 0.25, m["vaal"] > vaal * 0.25
+    if use_ex and use_vaal:
+        p.head = "EXALTED PRIMEIRO, VAAL ORB DEPOIS"
+    elif use_ex:
+        p.head = "JOGUE UM EXALTED E ABRA (não corrompa)" if m["vaal"] < 0 else "JOGUE UM EXALTED E ABRA"
+    elif use_vaal:
+        p.head = "VALE CORROMPER COM VAAL ORB"
+    else:
+        p.head = "ABRA ASSIM"
+    if use_vaal:
+        p.level = "mid"                                  # aposta: dá lucro na média, não em cada monstro
+    if use_ex:
+        p.notes.append(("good", f"Exalted ({ex(exalt)}): entra mais uma essência. Na média vale "
+                                f"{ex(m['exalt'] + exalt)}, mas metade vale menos de {ex(m['exalt_typical'])}. "
+                                "Só dá se o ícone do Exalted aparecer embaixo do monstro (talento do Atlas)."))
+    if use_vaal:
+        p.notes.append(("mid", f"Vaal Orb ({ex(vaal)}): lucro médio de ~{ex(m['vaal'])}, mas é aposta. As essências são "
+                               "baratas, então você tem pouco a perder se elas trocarem."
+                               if m["reroll"] > 0 else
+                               f"Vaal Orb ({ex(vaal)}): lucro médio de ~{ex(m['vaal'])}, mas é aposta."))
+    elif m["reroll"] < 0:
+        p.notes.append(("bad", "Não corrompa: a Vaal Orb pode trocar essas essências por outras mais baratas."))
+    else:
+        p.notes.append(("bad", f"Vaal Orb ({ex(vaal)}) não se paga aqui."))
+    if use_vaal and any(t == "Greater" for t, _ in values):
+        p.notes.append(("info", f"Raro (~1%): uma Greater vira corrompida (média de {ex(statistics.mean(pools['Corrupted']))})."
+                        if pools.get("Corrupted") else "Raro (~1%): uma Greater vira corrompida."))
+    if use_vaal:
+        p.notes.append(("info", "Chances da Vaal Orb: estimativa da comunidade, não oficial."))
+    return p
+
+
+def pricer_value(pricer, name):
+    return pricer.ninja_value(name) or 0
+
+
+# ------------------------------------------------------------------ baú (strongbox)
+N = r"[\d(][\d()\-—–. ]*"
+BOX = re.compile(r"^(?:.*?\b)?((?:[a-z']+ )?)strongbox$", re.I)
+GOOD = [        # sufixos que rendem: (texto do jogo, explicação)
+    (N + r"%? more quantity of contained", "mais quantidade de itens"),
+    (N + r"%? more rarity of contained", "mais raridade nos itens"),
+    (r"contains " + N + r" ?additional unique", "traz únicos a mais"),
+    (r"contains " + N + r" ?additional exceptional", "traz bases excepcionais"),
+    (r"contains " + N + r" ?additional runes", "traz runas a mais"),
+    (r"contains " + N + r" ?additional djinn baryas", "traz Djinn Barya a mais"),
+    (r"contains " + N + r" ?additional inscribed ultimatums", "traz Inscribed Ultimatum a mais"),
+    (r"contains " + N + r" ?additional unusual tablets", "traz tablets a mais"),
+    (r"\+?" + N + r" ?chest level", "itens de nível maior"),
+]
+MEH = [r"contains identified items", r"contained items have .*(quality|sockets)"]
+DANGER = [(r"^explodes", "explode ao abrir"), (r"detonates nearby corpses", "explode os corpos em volta"),
+          (r"ice nova", "solta Ice Nova"), (r"freezes you", "congela você"), (r"firestorm", "solta Firestorm"),
+          (r"ignites you", "põe fogo em você"), (r"volatile crags", "solta pedras que explodem"),
+          (r"lightning storms", "solta tempestade de raio"), (r"chaos barrages", "solta projéteis de caos"),
+          (r"caustic ground", "deixa chão venenoso"), (r"winter hags", "maldição das Winter Hags"),
+          (r"hex curse", "amaldiçoa você"), (r"rogue exiles?", "vem com um Rogue Exile"),
+          (r"stream of monsters", "vem muito monstro"), (r"packs of rare monsters", "vem com monstros raros")]
+PREFIX = [r"summons skeletons", r"guarded by", r"revives nearby", r"contained non-unique", r"contained magic and rare",
+          r"precursor tablets", r"chance to be upgraded", r"guarding rare monsters"]
+RICH = ("researcher",)                               # larga currency
+FAIR = ("ornate", "cartographer")
+LATIN = {"researcher": "currency", "ornate": "itens mais raros", "cartographer": "waystones"}
+
+
+@dataclass
+class Box:
+    name: str
+    kind: str
+    rarity: str
+    good: list = field(default_factory=list)
+    danger: list = field(default_factory=list)
+    prefixes: int = 0
+    suffixes: int = 0
+    corrupted: bool = False
+
+    @property
+    def mods(self):
+        return self.prefixes + self.suffixes
+
+
+def _under(l, cursor):
+    return l.x - 8 <= cursor[0] <= l.x + l.w + 8 and l.y - 6 <= cursor[1] <= l.y + l.h + 6
+
+
+def read_box(lines, cursor, rarity_of=lambda l: "Normal"):
+    """O baú perto do mouse, ou None."""
+    titles = [l for l in lines if BOX.match(_clean(l.text)) and abs(l.cx - cursor[0]) < max(l.w, l.h * 12)
+              and abs(l.cy - cursor[1]) < l.h * 25]
+    if not titles:
+        return None
+    title = min(titles, key=lambda l: abs(l.cy - cursor[1]) + abs(l.cx - cursor[0]))
+    if any(_under(l, cursor) for l in lines if l is not title and not BOX.match(_clean(l.text))
+           and abs(l.cx - title.cx) > title.h * 3):
+        return None                                  # o mouse está em outro rótulo: é um item no chão
+    kind = (BOX.match(_clean(title.text)).group(1) or "").strip().lower().removesuffix("'s")
+    b = Box(_clean(title.text).title().replace("'S", "'s"), kind, "Normal")
+    last = title
+    for l in sorted((l for l in lines if l.y > title.y), key=lambda l: l.y):
+        if abs(l.cx - title.cx) > title.h * 3:
+            continue
+        if l.y - (last.y + last.h) > max(45, last.h * 3.2):
+            break
+        last = l
+        t = _clean(l.text).lower().replace("o/o", "%")
+        if t == "corrupted":
+            b.corrupted = True
+            continue
+        good = next((why for rx, why in GOOD if re.search(rx, t)), None)
+        bad = next((why for rx, why in DANGER if re.search(rx, t)), None)
+        if bad:
+            b.danger.append(bad)
+        if good and not re.match(r"1\d% more rarity", t):   # "10-20% more Rarity" vem junto com armadilha
+            b.good.append(good)
+            b.suffixes += 1
+        elif any(re.search(rx, t) for rx in MEH):
+            b.suffixes += 1
+        elif bad or any(re.search(rx, t) for rx in PREFIX):
+            b.prefixes += 1
+    color = rarity_of(title)
+    b.rarity = "Rare" if b.mods > 2 or (b.mods and color == "Rare") else "Magic" if b.mods else \
+        color if color in ("Magic", "Rare") else "Normal"
+    return b
+
+
+def box_panel(b, price):
+    """price(nome) -> valor em Exalted ou None."""
+    def cost(name):
+        v = price(name)
+        return f"{name} ({ex(v)})" if v else name
+    what = LATIN.get(b.kind)
+    p = Panel(b.name, "ABRA ASSIM", sub={"Normal": "Normal, sem modificadores", "Magic": "Mágico",
+                                         "Rare": "Raro"}[b.rarity] + (" · corrompido" if b.corrupted else ""))
+    p.rows = [(g[0].upper() + g[1:], "bom", "", "good") for g in b.good]
+    if b.corrupted:
+        p.notes.append(("info", "Corrompido: não aceita mais currency."))
+    elif b.kind in RICH:
+        p.level = "good"
+        if b.rarity == "Normal":
+            p.head = f"JOGUE {cost('Orb of Alchemy').upper()}"
+            p.notes.append(("good", "É o baú que larga currency: o que mais compensa. Depois aperte o botão de novo."))
+        elif b.rarity == "Magic" and b.mods < 2:
+            p.head = f"JOGUE {cost('Orb of Augmentation').upper()}"
+            p.notes.append(("good", "Falta um modificador. Depois use Regal e aperte o botão de novo."))
+        elif b.rarity == "Magic":
+            p.head = f"JOGUE {cost('Regal Orb').upper()}"
+            p.notes.append(("good", "Vira raro e ganha mais um modificador. Depois aperte o botão de novo."))
+        elif b.suffixes < 3 and b.mods < 6:
+            p.head = f"JOGUE {cost('Exalted Orb').upper()}"
+            p.notes.append(("good", f"Ainda cabe modificador bom ({b.suffixes} de 3 sufixos). Os que rendem são sempre "
+                                    "sufixos."))
+        else:
+            p.notes.append(("info", f"Já está cheio. {cost('Vaal Orb')} é só aposta: não há chance publicada."))
+    elif b.kind in FAIR:
+        if b.rarity == "Normal":
+            p.head = f"JOGUE {cost('Orb of Transmutation').upper()}"
+            p.notes.append(("good", f"Baú de {what}: vale gastar pouco. Depois aperte o botão de novo."))
+        elif b.rarity == "Magic" and b.mods < 2 and not b.good:
+            p.head = f"JOGUE {cost('Orb of Augmentation').upper()}"
+            p.notes.append(("good", "Barato, e pode vir mais quantidade ou raridade."))
+        else:
+            p.notes.append(("info", f"Baú de {what}: não compensa gastar Regal, Exalted ou Vaal nele."))
+    elif b.kind or not b.good:
+        p.notes.append(("info", "Esse tipo de baú raramente paga a currency gasta. Guarde para o Researcher's Strongbox."))
+    if b.danger:
+        p.notes.append(("bad", "Cuidado: " + ", ".join(dict.fromkeys(b.danger)) + "."))
+    if not b.corrupted:
+        p.notes.append(("info", "Conselho por regra de guias da comunidade; não há chance oficial para baús."))
+    return p
+
+
+def find(img, lines, cursor, names, pricer):
+    """Panel do monstro de essência ou do baú que está na tela; None se não há nenhum dos dois."""
+    found, corrupted = read_essences(lines, names)
+    if found:
+        return essence_panel(found, corrupted, pricer)
+    b = read_box(lines, cursor, lambda l: ground_reader._rarity_from_color(img, l))
+    if b:
+        pricer.load_ninja()
+        return box_panel(b, pricer.ninja_value)
+    return None

@@ -1,1 +1,2 @@
-- Expedição: com a lista "Runeshape Combinations" aberta, deixe o mouse no título dela e aperte o mesmo botão que avalia itens. O programa mostra o preço de cada opção e qual pegar, e avisa quando a mais cara vende devagar.
+- Monstros de essência: com o mouse em cima do monstro preso, aperte o mesmo botão que avalia itens. O programa mostra quanto valem as essências e se compensa jogar Exalted ou Vaal Orb.
+- Baús (strongbox): com o mouse em cima do baú, o mesmo botão lê os modificadores e diz se é melhor abrir assim ou qual currency jogar.

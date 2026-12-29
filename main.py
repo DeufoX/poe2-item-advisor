@@ -34,6 +34,7 @@ import rewards
 import swap
 import updater
 import vendor_regex
+import encounters
 import evaluator
 import guide_fetch
 import item_parser
@@ -209,14 +210,14 @@ class Overlay:
         self.pos = None
         self.current_raw = None
         self.last = None                 # (ev, texto do preço, link) da última janelinha, para o atalho
-        self.rewards = None              # lista de recompensas da última janelinha (no lugar de last)
+        self.panel = None                # recompensas, monstro de essência ou baú (no lugar de last)
 
     def toggle(self):
         """Atalho: esconde a janelinha, ou mostra de novo a última avaliação."""
         if self.win is not None:
             self.close()
-        elif self.rewards:
-            self.show_rewards(self.rewards, keep_pos=True)
+        elif self.panel:
+            self.show_panel(self.panel, keep_pos=True)
         elif self.last:
             self.show(*self.last, keep_pos=True)
 
@@ -278,7 +279,7 @@ class Overlay:
         tk.Frame(body, bg=BRONZE, height=1).pack(fill="x", pady=(4, 2))
 
     def show(self, ev, price_text="buscando preço…", price_url="", keep_pos=False):
-        self.last, self.rewards = (ev, price_text, price_url), None
+        self.last, self.panel = (ev, price_text, price_url), None
         body = self._frame()
         it = ev.item
 
@@ -367,33 +368,28 @@ class Overlay:
             self.set_url(price_url)
         self._place(keep_pos)
 
-    def show_rewards(self, found, keep_pos=False):
-        """Opções da expedição (ou outra lista "1x Item") da mais cara para a mais barata."""
-        self.last, self.rewards, self.current_raw = None, found, None
+    def show_panel(self, p, keep_pos=False):
+        """Conselho lido da tela (encounters.Panel): recompensas da expedição, monstro de essência ou baú."""
+        self.last, self.panel, self.current_raw = None, p, None
         body = self._frame()
-        big = self.app.pricer.fmt
-
-        def fmt(v):
-            return big(v) if v >= 10 else f"{v:.1f} ex".replace(".", ",")
-        pick = rewards.best(found)
-        self._title(body, tk.Label(body, text="Qual recompensa pegar", bg=BG, fg=GOLD, font=theme.TITLE_FONT,
-                                   cursor="fleur"))
-        head = f"PEGUE: {pick.qty}x {pick.name}" if pick else "NENHUMA TEM PREÇO NO POE.NINJA"
-        tk.Label(body, text=f" {head} ", bg=theme.GOOD if pick else MUTED, fg="#111", font=("Segoe UI", 10, "bold"),
+        col = {"good": theme.GOOD, "mid": GOLD, "bad": theme.BAD, "info": MUTED, "": FG}
+        self._title(body, tk.Label(body, text=p.title, bg=BG, fg=GOLD, font=theme.TITLE_FONT, cursor="fleur"))
+        tk.Label(body, text=f" {p.head} ", bg=col[p.level], fg="#111", font=("Segoe UI", 10, "bold"),
                  wraplength=440, justify="left").pack(anchor="w", pady=(8, 2))
-        if pick:
-            tk.Label(body, text=f"💰 {fmt(pick.total)}", bg=BG, fg=GOLD, font=("Segoe UI", 10, "bold")).pack(
-                anchor="w", pady=(2, 4))
-        box = tk.Frame(body, bg=CARD, padx=8, pady=6, highlightthickness=1, highlightbackground="#3a2e20")
-        box.pack(anchor="w", fill="x")
-        box.columnconfigure(0, weight=1)
-        for i, r in enumerate(rewards.ranking(found)):
-            col = theme.GOOD if r is pick else MUTED if r.total is None or r.slow else FG
-            note = "vende devagar" if r.slow else ""
-            for c, (text, side) in enumerate(((f"{r.qty}x {r.name}", "w"),
-                                              ("sem preço" if r.total is None else fmt(r.total), "e"), (note, "w"))):
-                tk.Label(box, text=text, bg=CARD, fg=col, font=("Segoe UI", 9, "bold" if r is pick else "normal")).grid(
-                    row=i, column=c, sticky=side, padx=(0 if c == 0 else 12, 0))
+        if p.sub:
+            tk.Label(body, text=p.sub, bg=BG, fg=GOLD, font=("Segoe UI", 10, "bold"), wraplength=440,
+                     justify="left").pack(anchor="w", pady=(2, 4))
+        if p.rows:
+            box = tk.Frame(body, bg=CARD, padx=8, pady=6, highlightthickness=1, highlightbackground="#3a2e20")
+            box.pack(anchor="w", fill="x")
+            box.columnconfigure(0, weight=1)
+            for i, (text, value, note, lv) in enumerate(p.rows):
+                for c, (t, side) in enumerate(((text, "w"), (value, "e"), (note, "w"))):
+                    tk.Label(box, text=t, bg=CARD, fg=col[lv], font=("Segoe UI", 9, "bold" if lv == "good" else "normal")
+                             ).grid(row=i, column=c, sticky=side, padx=(0 if c == 0 else 12, 0))
+        for lv, text in p.notes:
+            tk.Label(body, text=text, bg=BG, fg=col[lv], font=("Segoe UI", 9), wraplength=440, justify="left").pack(
+                anchor="w", pady=(4, 0))
         btns = tk.Frame(body, bg=BG)
         btns.pack(anchor="w", pady=(8, 0))
         theme.button(btns, text="Fechar", command=self.close).pack(side="left")
@@ -2614,11 +2610,14 @@ class App:
 
         def work():
             lines = None
-            try:                                   # lista de recompensas aberta (expedição)?
+            try:                                   # recompensas da expedição, monstro de essência ou baú?
                 lines = ocr.read_lines(shot[0])
-                found = rewards.read_screen(shot[0], lines, rewards.names_of(self.pricer))
-                if found:
-                    self.q.put(("call", self._show_rewards, rewards.price(found, self.pricer)))
+                names = rewards.names_of(self.pricer)
+                found = rewards.read_screen(shot[0], lines, names)
+                panel = rewards.panel(rewards.price(found, self.pricer)) if found else \
+                    encounters.find(shot[0], lines, shot[1], names, self.pricer)
+                if panel:
+                    self.q.put(("call", self._show_panel, panel))
                     return
             except Exception:
                 traceback.print_exc()              # segue para a leitura do item no chão
@@ -2637,11 +2636,9 @@ class App:
 
         threading.Thread(target=work, daemon=True).start()
 
-    def _show_rewards(self, found):
-        pick = rewards.best(found)
-        self.overlay.show_rewards(found)
-        self.set_status(f"Recompensa: pegue {pick.qty}x {pick.name} ({self.pricer.fmt(pick.total)})." if pick
-                        else "Recompensas lidas, mas nenhuma tem preço no poe.ninja.")
+    def _show_panel(self, panel):
+        self.overlay.show_panel(panel)
+        self.set_status(f"{panel.title}: {panel.head}")
 
     def _copy_failed(self):
         self.overlay.close()

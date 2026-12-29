@@ -7,6 +7,7 @@ import difflib
 import re
 from dataclasses import dataclass
 
+import encounters
 import ocr
 
 LINE = re.compile(r"^\W*([0-9lIiOo|]{1,3})\s*[xX×]\s+(.{3,})$")
@@ -123,6 +124,17 @@ def price(rewards, pricer):
 def ranking(rewards):
     """Da mais cara para a mais barata; sem preço fica no fim."""
     return sorted(rewards, key=lambda r: (r.total is None, -(r.total or 0), r.y))
+
+
+def panel(found):
+    """A janelinha da lista: qual pegar e o preço de cada opção."""
+    pick = best(found)
+    rows = [(f"{r.qty}x {r.name}", "sem preço" if r.total is None else encounters.ex(r.total),
+             "vende devagar" if r.slow else "",
+             "good" if r is pick else "info" if r.total is None or r.slow else "") for r in ranking(found)]
+    return encounters.Panel("Qual recompensa pegar", f"PEGUE: {pick.qty}x {pick.name}" if pick
+                            else "NENHUMA TEM PREÇO NO POE.NINJA", "good" if pick else "info",
+                            f"Vale {encounters.ex(pick.total)}" if pick else "", rows)
 
 
 def best(rewards):

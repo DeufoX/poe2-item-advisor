@@ -29,6 +29,10 @@ Path of Building Community (licença MIT).
 Com a lista "Runeshape Combinations" aberta, o mesmo botão lê as opções na tela e mostra qual vale mais
 (`rewards.py`: OCR do Windows + preço e volume do poe.ninja). Não clica em nada.
 
+### Monstros de essência e baús
+O mesmo botão, com o mouse em cima do monstro preso ou do strongbox, diz se vale jogar uma currency antes de abrir
+(`encounters.py`). As chances da Vaal Orb na essência são estimativa da comunidade; para baús o conselho é por regra.
+
 ### Itens no chão
 O PoE2 não deixa copiar item que está no chão. Nesse caso o programa tira um print na hora do clique e lê
 o quadro do item que o jogo mostra (OCR do próprio Windows, não mexe no jogo). Deixe o mouse em cima do
