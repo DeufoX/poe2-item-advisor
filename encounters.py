@@ -212,7 +212,10 @@ def pricer_value(pricer, name):
 
 # ------------------------------------------------------------------ baú (strongbox)
 N = r"[\d(][\d()\-—–. ]*"
-BOX = re.compile(r"^(?:.*?\b)?((?:[a-z']+ )?)strongbox$", re.I)
+# "Armourer's Strongbox"; identificado, o nome ganha os afixos: "Frosted Armourer's Strongbox of Ascendance"
+BOX = re.compile(r"^([a-z' -]*?)\bstrongbox( of [a-z' -]+)?$", re.I)
+KINDS = ("researcher", "arcane", "armourer", "blacksmith", "jeweller", "gemcutter", "cartographer", "ornate", "large")
+IMPLICIT = re.compile(r"^guarded (?:by )?\(?\d+\)?\s+packs? of monsters", re.I)     # todo baú tem: não é modificador
 GOOD = [        # sufixos que rendem: (texto do jogo, explicação)
     (N + r"%? more quantity of contained", "mais quantidade de itens"),
     (N + r"%? more rarity of contained", "mais raridade nos itens"),
@@ -229,7 +232,7 @@ DANGER = [(r"^explodes", "explode ao abrir"), (r"detonates nearby corpses", "exp
           (r"ice nova", "solta Ice Nova"), (r"freezes you", "congela você"), (r"firestorm", "solta Firestorm"),
           (r"ignites you", "põe fogo em você"), (r"volatile crags", "solta pedras que explodem"),
           (r"lightning storms", "solta tempestade de raio"), (r"chaos barrages", "solta projéteis de caos"),
-          (r"caustic ground", "deixa chão venenoso"), (r"winter hags", "maldição das Winter Hags"),
+          (r"caustic ground", "deixa chão venenoso"), (r"^cursed by|winter hags", "maldição das Winter Hags"),
           (r"hex curse", "amaldiçoa você"), (r"rogue exiles?", "vem com um Rogue Exile"),
           (r"stream of monsters", "vem muito monstro"), (r"packs of rare monsters", "vem com monstros raros"),
           (r"guarded (?:by )?\(?([6-9]|1\d)\b.*packs of monsters", "vem muito monstro")]
@@ -272,9 +275,11 @@ def read_box(lines, cursor, rarity_of=lambda l: "Normal"):
     if any(_under(l, cursor) for l in lines if l is not title and not BOX.match(_clean(l.text))
            and abs(l.cx - title.cx) > title.h * 3):
         return None                                  # o mouse está em outro rótulo: é um item no chão
-    kind = (BOX.match(_clean(title.text)).group(1) or "").strip().lower().removesuffix("'s")
+    before, of = BOX.match(_clean(title.text)).groups()
+    words = [w.removesuffix("'s") for w in before.lower().split()]
+    kind = next((k for w in reversed(words) for k in difflib.get_close_matches(w, KINDS, 1, 0.8)), "")
     b = Box(title=title, name=_clean(title.text).title().replace("'S", "'s"), kind=kind, rarity="Normal")
-    last = title
+    last, first = title, True
     for l in sorted((l for l in lines if l.y > title.y), key=lambda l: l.y):
         if abs(l.cx - title.cx) > title.h * 3:
             continue
@@ -292,6 +297,9 @@ def read_box(lines, cursor, rarity_of=lambda l: "Normal"):
         bad = next((why for rx, why in DANGER if re.search(rx, t)), None)
         if bad:
             b.danger.append(bad)
+        implicit, first = first and IMPLICIT.match(t), False
+        if implicit:
+            continue
         if good and not re.match(r"1\d% more rarity", t):   # "10-20% more Rarity" vem junto com armadilha
             b.good.append(good)
             b.suffixes += 1
@@ -299,6 +307,9 @@ def read_box(lines, cursor, rarity_of=lambda l: "Normal"):
             b.suffixes += 1
         elif bad or any(re.search(rx, t) for rx in PREFIX):
             b.prefixes += 1
+    if b.mods <= 2 and (of or len(words) > bool(kind)):      # o nome de um baú mágico conta os afixos dele
+        b.suffixes = max(b.suffixes, bool(of))
+        b.prefixes = max(b.prefixes, len(words) > bool(kind))
     color = rarity_of(title)
     b.rarity = "Rare" if b.mods > 2 or (b.mods and color == "Rare") else "Magic" if b.mods else \
         color if color in ("Magic", "Rare") else "Normal"
@@ -345,12 +356,16 @@ def box_panel(b, price):
         if b.rarity == "Normal":
             p.head = f"JOGUE {cost('Orb of Alchemy').upper()}"
             p.notes.append(("good", "É o baú que larga currency: o que mais compensa. Depois aperte o botão de novo."))
+        elif b.rarity == "Magic" and not b.good:
+            p.head = f"JOGUE {cost('Orb of Alchemy').upper()}"
+            p.notes.append(("good", "É o baú que larga currency, e este não tem nenhum modificador bom: o Alchemy troca "
+                                    "tudo por 4 novos. Depois aperte o botão de novo."))
         elif b.rarity == "Magic" and b.mods < 2:
             p.head = f"JOGUE {cost('Orb of Augmentation').upper()}"
-            p.notes.append(("good", "Falta um modificador. Depois use Regal e aperte o botão de novo."))
+            p.notes.append(("good", "Já tem modificador bom e falta um. Depois use Regal e aperte o botão de novo."))
         elif b.rarity == "Magic":
             p.head = f"JOGUE {cost('Regal Orb').upper()}"
-            p.notes.append(("good", "Vira raro e ganha mais um modificador. Depois aperte o botão de novo."))
+            p.notes.append(("good", "Mantém o que é bom, vira raro e ganha mais um modificador. Depois aperte o botão de novo."))
         elif b.suffixes < 3 and b.mods < 6:
             p.head = f"JOGUE {cost('Exalted Orb').upper()}"
             p.notes.append(("good", f"Ainda cabe modificador bom ({b.suffixes} de 3 sufixos). Os que rendem são sempre "
