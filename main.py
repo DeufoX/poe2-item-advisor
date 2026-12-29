@@ -30,6 +30,7 @@ import weapon_dps
 import weapon_roles
 import jewels
 import pob_calc
+import rewards
 import swap
 import updater
 import vendor_regex
@@ -208,11 +209,14 @@ class Overlay:
         self.pos = None
         self.current_raw = None
         self.last = None                 # (ev, texto do preço, link) da última janelinha, para o atalho
+        self.rewards = None              # lista de recompensas da última janelinha (no lugar de last)
 
     def toggle(self):
         """Atalho: esconde a janelinha, ou mostra de novo a última avaliação."""
         if self.win is not None:
             self.close()
+        elif self.rewards:
+            self.show_rewards(self.rewards, keep_pos=True)
         elif self.last:
             self.show(*self.last, keep_pos=True)
 
@@ -246,11 +250,10 @@ class Overlay:
             self.win.destroy()
             self.win = None
 
-    def show(self, ev, price_text="buscando preço…", price_url="", keep_pos=False):
-        root = self.app.root
+    def _frame(self):
+        """Janelinha nova e vazia, sem borda; devolve a área do conteúdo."""
         self.close()
-        self.last = (ev, price_text, price_url)
-        w = tk.Toplevel(root)
+        w = tk.Toplevel(self.app.root)
         self.win = w
         w.overrideredirect(True)
         w.attributes("-topmost", True)
@@ -265,15 +268,23 @@ class Overlay:
         inner.pack(padx=2, pady=2)
         body = tk.Frame(inner, bg=BG, padx=12, pady=10)
         body.pack(padx=1, pady=1)
-        it = ev.item
+        return body
 
-        title = tk.Label(body, text=it.display_name or "(item)", bg=BG, fg=RARITY_COLOR.get(it.rarity, GOLD),
-                         font=theme.TITLE_FONT, wraplength=440, justify="left", cursor="fleur")
+    def _title(self, body, title):
         title.pack(anchor="w")
         for wd in (title, body):                       # arraste pelo título (ou pelo fundo) para mudar de lugar
             wd.bind("<ButtonPress-1>", self._drag_start)
             wd.bind("<B1-Motion>", self._drag_move)
         tk.Frame(body, bg=BRONZE, height=1).pack(fill="x", pady=(4, 2))
+
+    def show(self, ev, price_text="buscando preço…", price_url="", keep_pos=False):
+        self.last, self.rewards = (ev, price_text, price_url), None
+        body = self._frame()
+        it = ev.item
+
+        title = tk.Label(body, text=it.display_name or "(item)", bg=BG, fg=RARITY_COLOR.get(it.rarity, GOLD),
+                         font=theme.TITLE_FONT, wraplength=440, justify="left", cursor="fleur")
+        self._title(body, title)
         sub = f"{it.item_class} · {it.rarity}"
         if it.item_level:
             sub += f" · ilvl {it.item_level}"
@@ -354,7 +365,48 @@ class Overlay:
                  bg=BG, fg=MUTED, font=("Segoe UI", 8)).pack(anchor="w", pady=(4, 0))
         if price_url:
             self.set_url(price_url)
+        self._place(keep_pos)
 
+    def show_rewards(self, found, keep_pos=False):
+        """Opções da expedição (ou outra lista "1x Item") da mais cara para a mais barata."""
+        self.last, self.rewards, self.current_raw = None, found, None
+        body = self._frame()
+        big = self.app.pricer.fmt
+
+        def fmt(v):
+            return big(v) if v >= 10 else f"{v:.1f} ex".replace(".", ",")
+        pick = rewards.best(found)
+        self._title(body, tk.Label(body, text="Qual recompensa pegar", bg=BG, fg=GOLD, font=theme.TITLE_FONT,
+                                   cursor="fleur"))
+        head = f"PEGUE: {pick.qty}x {pick.name}" if pick else "NENHUMA TEM PREÇO NO POE.NINJA"
+        tk.Label(body, text=f" {head} ", bg=theme.GOOD if pick else MUTED, fg="#111", font=("Segoe UI", 10, "bold"),
+                 wraplength=440, justify="left").pack(anchor="w", pady=(8, 2))
+        if pick:
+            tk.Label(body, text=f"💰 {fmt(pick.total)}", bg=BG, fg=GOLD, font=("Segoe UI", 10, "bold")).pack(
+                anchor="w", pady=(2, 4))
+        box = tk.Frame(body, bg=CARD, padx=8, pady=6, highlightthickness=1, highlightbackground="#3a2e20")
+        box.pack(anchor="w", fill="x")
+        box.columnconfigure(0, weight=1)
+        for i, r in enumerate(rewards.ranking(found)):
+            col = theme.GOOD if r is pick else MUTED if r.total is None or r.slow else FG
+            note = "vende devagar" if r.slow else ""
+            for c, (text, side) in enumerate(((f"{r.qty}x {r.name}", "w"),
+                                              ("sem preço" if r.total is None else fmt(r.total), "e"), (note, "w"))):
+                tk.Label(box, text=text, bg=CARD, fg=col, font=("Segoe UI", 9, "bold" if r is pick else "normal")).grid(
+                    row=i, column=c, sticky=side, padx=(0 if c == 0 else 12, 0))
+        btns = tk.Frame(body, bg=BG)
+        btns.pack(anchor="w", pady=(8, 0))
+        theme.button(btns, text="Fechar", command=self.close).pack(side="left")
+        self.pin_btn = theme.button(btns, text="📌 Fixada" if self.app.cfg.get("overlay_pinned") else "📌 Fixar aqui",
+                                    command=self._pin_toggle)
+        self.pin_btn.pack(side="left", padx=6)
+        tk.Label(body, text=f"Preços do poe.ninja · {self.app.cfg.get('overlay_toggle_key', 'ctrl+alt+h').upper()}: "
+                            "esconder/mostrar", bg=BG, fg=MUTED, font=("Segoe UI", 8)).pack(anchor="w", pady=(4, 0))
+        self._place(keep_pos)
+
+    def _place(self, keep_pos):
+        """Põe a janelinha perto do mouse (ou onde ela foi fixada) e marca a hora de sumir."""
+        root, w = self.app.root, self.win
         w.update_idletasks()
         sw, sh = w.winfo_screenwidth(), w.winfo_screenheight()
         ww, wh = w.winfo_width(), w.winfo_height()
@@ -2561,9 +2613,18 @@ class App:
             return
 
         def work():
+            lines = None
+            try:                                   # lista de recompensas aberta (expedição)?
+                lines = ocr.read_lines(shot[0])
+                found = rewards.read_screen(shot[0], lines, rewards.names_of(self.pricer))
+                if found:
+                    self.q.put(("call", self._show_rewards, rewards.price(found, self.pricer)))
+                    return
+            except Exception:
+                traceback.print_exc()              # segue para a leitura do item no chão
             try:
                 item = ground_reader.read_item(shot[0], shot[1], self.pricer.stat_index.keys(), self.pricer.bases,
-                                               debug_path=HERE / "cache" / "ultima_leitura.txt")
+                                               debug_path=HERE / "cache" / "ultima_leitura.txt", lines=lines)
             except Exception as e:
                 with open(HERE / "cache" / "erros.txt", "a", encoding="utf-8") as f:
                     f.write(f"{time.strftime('%H:%M:%S')} leitura do chão: {e!r}\n{traceback.format_exc()}\n")
@@ -2575,6 +2636,12 @@ class App:
                 self.q.put(("copyfail",))
 
         threading.Thread(target=work, daemon=True).start()
+
+    def _show_rewards(self, found):
+        pick = rewards.best(found)
+        self.overlay.show_rewards(found)
+        self.set_status(f"Recompensa: pegue {pick.qty}x {pick.name} ({self.pricer.fmt(pick.total)})." if pick
+                        else "Recompensas lidas, mas nenhuma tem preço no poe.ninja.")
 
     def _copy_failed(self):
         self.overlay.close()

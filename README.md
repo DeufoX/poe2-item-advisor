@@ -25,6 +25,10 @@ Path of Building Community (licença MIT).
 3. No programa, escolha a **Build** e a **Etapa** (Act 1, Act 2… Endgame) que você está seguindo.
 4. No jogo: mouse em cima do item → **botão lateral da frente do mouse** (ou **Ctrl+D**). Dá pra trocar o botão em "Botão do mouse" na tela. Também funciona se você mesmo apertar **Ctrl+C** no item.
 
+### Recompensas da expedição
+Com a lista "Runeshape Combinations" aberta, o mesmo botão lê as opções na tela e mostra qual vale mais
+(`rewards.py`: OCR do Windows + preço e volume do poe.ninja). Não clica em nada.
+
 ### Itens no chão
 O PoE2 não deixa copiar item que está no chão. Nesse caso o programa tira um print na hora do clique e lê
 o quadro do item que o jogo mostra (OCR do próprio Windows, não mexe no jogo). Deixe o mouse em cima do

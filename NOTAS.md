@@ -1,3 +1,1 @@
-- Aba Revenda: lista nova do que comprar na Casa de Câmbio do jogo para revender com lucro. Mostra quanto pagar, por quanto vender e quantas unidades dão 1 Divine de lucro. Não precisa de login.
-- Conferência na aba Revenda: digite o preço que aparece no jogo e o programa diz se ainda vale a pena.
-- O modo antigo "Itens em lote" saiu, porque o site do trade passou a exigir login para essa consulta.
+- Expedição: com a lista "Runeshape Combinations" aberta, deixe o mouse no título dela e aperte o mesmo botão que avalia itens. O programa mostra o preço de cada opção e qual pegar, e avisa quando a mais cara vende devagar.

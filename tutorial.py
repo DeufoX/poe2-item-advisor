@@ -83,6 +83,8 @@ sozinho — não mexa no mouse uns segundos). O scan do mercado faz isso antes d
 • Joia: o programa testa a joia em cada espaço que você tem (árvore e itens), diz em qual colocar e o que muda.
   Precisa do personagem no PoB; joia nova encaixada só conta depois de atualizar o PoB.
 • Item no chão: o jogo não copia; o programa lê a tela (confira os números).
+• Expedição (Runeshape Combinations): com a lista aberta, deixe o mouse no título dela e aperte o mesmo botão.
+  O programa lê as opções, coloca o preço e diz qual pegar.
 • Uma tecla por clique, só quando você aperta (nada automático dentro do jogo).
 
 5) AS ABAS

@@ -115,8 +115,8 @@ def find_tooltip(lines, cursor):
     return block, header
 
 
-def read_item(img, cursor, stat_keys=(), known_bases=(), debug_path=None):
-    lines = _merge_rows(ocr.read_lines(img))
+def read_item(img, cursor, stat_keys=(), known_bases=(), debug_path=None, lines=None):
+    lines = _merge_rows(ocr.read_lines(img) if lines is None else lines)
     block, header = find_tooltip(lines, cursor)
     if debug_path:
         # guarda só o texto lido (não a imagem) para entender falhas
