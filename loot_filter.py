@@ -4,8 +4,10 @@ Os blocos do programa vêm primeiro (no PoE o primeiro bloco que bate decide com
 vem o filtro escolhido no jogo, inteiro. O que o programa destaca:
   1. moedas/fragmentos/runas/essências etc. pelo preço do poe.ninja (3 níveis; vermelho, rosa e roxo, para não
      confundir com mágico, raro e único), e as baratas na mesma cor;
-  2. bases de craft de topo com nível de item alto (brancas e mágicas);
-  3. bases que a sua build usa (raras, e brancas/mágicas boas para craft) e os únicos que a build pede.
+  2. em verde, só o que serve para a sua build: bases que ela usa (raras, e brancas/mágicas para craft) e os
+     únicos que ela pede;
+  3. para vender: bases brancas/mágicas que valem no trade (ciano) e únicos que podem valer (laranja). Os preços
+     vêm de sale_prices.py. Único barato continua aparecendo (desencanta em Chance Shard).
 Além disso:
   - nenhuma currency fica escondida (menos o Scroll of Wisdom no endgame, se a opção estiver ligada): os blocos do filtro base que escondiam moeda, runa, essência, omen etc.
     passam a mostrar em letra pequena (ouro, waystones e gemas continuam como o filtro base decidiu);
@@ -130,6 +132,13 @@ STYLE_CRAFT = ["SetFontSize 40", "SetTextColor 150 255 255 255", "SetBorderColor
                "MinimapIcon 1 Cyan Diamond"]
 STYLE_BUILD = ["SetFontSize 40", "SetBorderColor 120 230 90 255", "SetBackgroundColor 20 40 15 240",
                "PlayAlertSound 4 150", "PlayEffect Green", "MinimapIcon 2 Green Triangle"]
+# o verde é só do que serve para a build; branca/mágica fica com a cor do texto do jogo
+STYLE_BUILD_CRAFT = STYLE_BUILD
+STYLE_SELL_UNIQUE = ["SetFontSize 44", "SetTextColor 255 255 255 255", "SetBorderColor 255 255 255 255",
+                     "SetBackgroundColor 190 85 10 255", "PlayAlertSound 3 250", "PlayEffect Orange",
+                     "MinimapIcon 0 Orange Star"]
+STYLE_UNIQUE = ["SetFontSize 36", "SetTextColor 175 96 37 255", "SetBorderColor 175 96 37 255",
+                "SetBackgroundColor 30 15 5 235"]
 STYLE_BUILD_UNIQUE = ["SetFontSize 44", "SetTextColor 175 96 37 255", "SetBorderColor 120 230 90 255",
                       "SetBackgroundColor 20 40 15 255", "PlayAlertSound 6 250", "PlayEffect Green",
                       "MinimapIcon 0 Green Star"]
@@ -217,6 +226,21 @@ def show_all_currency(text):
     return "\n".join(out) + "\n", n
 
 
+def free_green(text):
+    """Filtro base sem verde nos equipamentos (passa a ciano): no programa o verde é só do que serve para a build.
+    Mexe só em bloco com Rarity, então missão e moeda ficam como estão."""
+    def paint(m):
+        r, g, b = int(m[2]), int(m[3]), int(m[4])
+        return f"{m[1]}{r} {g} {g}" if g > r + 40 and g > b + 40 else m[0]
+    out = []
+    for block in re.split(r"(?m)^(?=\s*(?:Show|Hide|Minimal)\b)", text):
+        if re.search(r"(?m)^\s*Rarity\b", block):
+            block = re.sub(r"(?m)^(\s*Set(?:Text|Border|Background)Color\s+)(\d+)\s+(\d+)\s+(\d+)", paint, block)
+            block = re.sub(r"(?m)^(\s*(?:PlayEffect|MinimapIcon\s+\d)\s+)Green\b", r"\1Cyan", block)
+        out.append(block)
+    return "".join(out)
+
+
 def _base_kind(name):
     """(classe no filtro, tipos de defesa) de uma base."""
     import craft
@@ -270,7 +294,7 @@ def weak_blocks(stages, defences=(), char_level=None, strict=False):
     if strict:                      # o que sobrou de arma e armadura comum: quase sempre vale 1 ex ou menos
         hide("modo restrito: equipamento comum", [f"Class == {_q(WEAPONS | ARMOURS)}"])
         info.append("modo restrito: arma e armadura só aparecem se forem da build, de tier 5, com qualidade/soquetes "
-                    "extras ou base de topo de nível 82")
+                    "extras ou base branca que vende")
         return out, info
     if weapons:                     # sem saber as armas da build, não esconde nenhuma
         other = WEAPONS - weapons
@@ -340,26 +364,6 @@ def build_blocks(pricer, profile=None, char_level=None, opts=None, base_txt=""):
             out.append(_block("currency barata", [f"BaseType == {_q(rest)}"], STYLE_T4))
             info.append(f"{len(rest)} currencies baratas com a mesma cor das outras (rosa/roxo)")
 
-    if opts.get("craft", True):
-        import craft
-        best = set()
-        groups = {}
-        for name, b in craft.all_bases().items():
-            if b.get("hidden") or b["type"] in ("Ring", "Amulet", "Belt", "Jewel", "Flask", "Charm") \
-                    or name not in valid:
-                continue
-            groups.setdefault((b["type"], b.get("sub", "")), []).append((b.get("req") or 0, name))
-        for lst in groups.values():
-            lst.sort(reverse=True)
-            top = lst[0][0]
-            best |= {n for req, n in lst[:2] if req >= top - 10}
-        ilvl = max(int(opts.get("craft_ilvl", 80)), STRICT_ILVL if opts.get("strict") else 0)
-        if best:
-            out.append(_block(f"base de craft de topo (ilvl {ilvl}+)",
-                              ["Rarity Normal Magic", f"ItemLevel >= {ilvl}", f"BaseType == {_q(best)}"],
-                              STYLE_CRAFT))
-            info.append(f"{len(best)} bases de craft de topo com ilvl {ilvl}+")
-
     if profile is not None and opts.get("build", True):
         bases, ubases = set(), set()
         for items in profile.by_slot.values():
@@ -376,7 +380,8 @@ def build_blocks(pricer, profile=None, char_level=None, opts=None, base_txt=""):
         if gear:
             low = STRICT_ILVL if opts.get("strict") else 75
             out.append(_block(f"base da build para craft (ilvl {low}+)",
-                              ["Rarity Normal Magic", f"ItemLevel >= {low}", f"BaseType == {_q(gear)}"], STYLE_CRAFT))
+                              ["Rarity Normal Magic", f"ItemLevel >= {low}", f"BaseType == {_q(gear)}"],
+                              STYLE_BUILD_CRAFT))
             info.append(f"{len(gear)} bases da build para craft (brancas/mágicas, ilvl {low}+)")
         if bases:
             conds = ["Rarity Rare", f"BaseType == {_q(bases)}"]
@@ -384,6 +389,46 @@ def build_blocks(pricer, profile=None, char_level=None, opts=None, base_txt=""):
                 conds.insert(1, f"ItemLevel >= {max(1, int(char_level) - 8)}")
             out.append(_block("base que a build usa (rara)", conds, STYLE_BUILD))
             info.append(f"{len(bases)} bases da build (raras)")
+    # daqui para baixo é o que não é da build: serve para vender
+    import sale_prices
+    sell_ex = float(opts.get("sell_ex", 5))
+    priced, asked, good_u, cheap_u = sale_prices.sellable(pricer.league, sell_ex)
+    good_u, cheap_u = good_u & valid, cheap_u & valid
+    if good_u:
+        out.append(_block(f"único que pode valer {sell_ex:g} ex ou mais", ["Rarity Unique", f"BaseType == {_q(good_u)}"],
+                          STYLE_SELL_UNIQUE))
+        info.append(f"{len(good_u)} bases com único que pode valer {sell_ex:g} ex ou mais")
+    out.append(_block("único barato: vira Chance Shard ao desencantar", ["Rarity Unique"], STYLE_UNIQUE))
+
+    if opts.get("craft", True):
+        import craft
+        best = set()
+        groups = {}
+        for name, b in craft.all_bases().items():
+            if b.get("hidden") or b["type"] in ("Ring", "Amulet", "Belt", "Jewel", "Flask", "Charm") \
+                    or name not in valid:
+                continue
+            groups.setdefault((b["type"], b.get("sub", "")), []).append((b.get("req") or 0, name))
+        for lst in groups.values():
+            lst.sort(reverse=True)
+            top = lst[0][0]
+            best |= {n for req, n in lst[:2] if req >= top - 10}
+        best -= asked                   # estas já têm preço: só entram se venderem
+        for low in sorted(set(priced.values())):
+            names = {n for n, lv in priced.items() if lv == low and n in valid}
+            if names:
+                out.append(_block(f"base branca que vende por {sell_ex:g} ex ou mais (ilvl {low}+)",
+                                  ["Rarity Normal Magic", f"ItemLevel >= {low}", f"BaseType == {_q(names)}"],
+                                  STYLE_CRAFT))
+        if asked:
+            info.append(f"{len(priced)} de {len(asked)} bases brancas consultadas vendem por {sell_ex:g} ex ou mais")
+        ilvl = max(int(opts.get("craft_ilvl", 80)), STRICT_ILVL if opts.get("strict") else 0)
+        if best:
+            out.append(_block(f"base de craft de topo (ilvl {ilvl}+)",
+                              ["Rarity Normal Magic", f"ItemLevel >= {ilvl}", f"BaseType == {_q(best)}"],
+                              STYLE_CRAFT))
+            info.append(f"{len(best)} bases de topo ainda sem preço (ilvl {ilvl}+)")
+
     return out, info
 
 
@@ -403,6 +448,9 @@ def write(pricer, profile=None, char_level=None, opts=None, out_dir=None, cls=""
         base_txt, n = show_all_currency(base_txt)
         other = "outra " if "Scroll of Wisdom escondido" in info else ""
         info.append(f"nenhuma {other}currency escondida" + (f" ({n} blocos do filtro base ajustados)" if n else ""))
+
+    if opts.get("build", True):
+        base_txt = free_green(base_txt)
 
     def save(name, extra, note):
         head = ("#===============================================================\n"

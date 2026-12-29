@@ -6,6 +6,7 @@ from tkinter import ttk
 import layout
 import loot_filter
 import pob_reader
+import sale_prices
 import theme
 from theme import BG, CARD, FG, GOLD
 
@@ -37,7 +38,7 @@ class FilterTab:
         tk.Entry(g, textvariable=self.min_var, width=6, bg=CARD, fg=FG, relief="flat").pack(side="left", padx=6)
         self.craft_var = tk.BooleanVar(value=cfg.get("filter_craft", True))
         g = opt.group()
-        tk.Checkbutton(g, text="Bases de craft de topo, ilvl", variable=self.craft_var, bg=BG, fg=FG,
+        tk.Checkbutton(g, text="Bases brancas que vendem; sem preço ainda, ilvl", variable=self.craft_var, bg=BG, fg=FG,
                        selectcolor=CARD, activebackground=BG).pack(side="left", padx=0)
         self.ilvl_var = tk.StringVar(value=str(cfg.get("filter_craft_ilvl", 80)))
         ttk.Spinbox(g, from_=60, to=82, textvariable=self.ilvl_var, width=4).pack(side="left", padx=4)
@@ -82,9 +83,11 @@ class FilterTab:
                             ("#d70096", "#ffffff", "Fundo rosa + estrela rosa: vale 10 ex ou mais"),
                             ("#8c0096", "#ffe1ff", "Fundo roxo + círculo roxo: vale o mínimo escolhido acima (ou 10+ de uma barata)"),
                             ("#5a0064", "#ffbeff", "Fundo roxo escuro, sem som: currency, runa, idol ou essência barata"),
-                            ("#0a282d", "#96ffff", "Borda ciano + losango ciano: base de craft de topo (branca/mágica)"),
-                            ("#14280f", "#d9ccb4", "Borda verde + triângulo verde: base rara que a sua build usa"),
-                            ("#14280f", "#af6025", "Borda verde + estrela verde: único que a sua build usa")):
+                            ("#14280f", "#d9ccb4", "Borda VERDE: serve para você (base da sua build, rara ou para craft)"),
+                            ("#14280f", "#af6025", "Borda VERDE + estrela verde: único que a sua build usa"),
+                            ("#0a282d", "#96ffff", "Borda ciano + losango ciano: base branca/mágica para vender"),
+                            ("#be550a", "#ffffff", "Fundo laranja + estrela laranja: único que pode valer; identifique"),
+                            ("#1e0f05", "#af6025", "Borda marrom, sem som: único barato, bom para desencantar")):
             tk.Label(legend, text="  " + txt + "  ", bg=bg, fg=fg, font=("Segoe UI", 9, "bold")).pack(
                 anchor="w", pady=1)
         layout.autowrap(tk.Label(parent, bg=BG, fg=theme.MUTED, text=(
@@ -97,6 +100,7 @@ class FilterTab:
         self.show_base()
         if self.auto_var.get() and loot_filter.generated_files():
             app.root.after(8000, lambda: self.generate(quiet=True))
+            app.root.after(20000, self._start_prices)
 
     def show_base(self):
         p, name = loot_filter.current_filter_file()
@@ -120,9 +124,20 @@ class FilterTab:
         return {"min_ex": c.get("filter_min_ex", 2), "craft": c["filter_craft"],
                 "craft_ilvl": c.get("filter_craft_ilvl", 80), "build": c["filter_build"],
                 "currency": c["filter_currency"], "by_class": c["filter_by_class"],
-                "hide_wisdom": c["filter_hide_wisdom"],
+                "hide_wisdom": c["filter_hide_wisdom"], "sell_ex": c.get("sell_threshold_exalted", 5),
                 # sem o arquivo da classe não há o que esconder: as bases continuam como estavam
                 "strict": c["filter_strict"] and c["filter_by_class"]}
+
+    def _start_prices(self):
+        """Preços das bases e dos únicos em segundo plano; ao terminar, o filtro é gerado de novo com eles."""
+        app = self.app
+        sale_prices.start(app.pricer, float(app.cfg.get("sell_threshold_exalted", 5)),
+                          busy=lambda: getattr(app, "_scan_stop", None) is not None,
+                          on_done=lambda n: app.q.put(("call", self._prices_done, n)))
+
+    def _prices_done(self, n):
+        if n and self.auto_var.get() and loot_filter.generated_files():
+            self.generate(quiet=True)
 
     def class_changed(self):
         """Trocou de build: se for de outra classe, gera o arquivo dela também."""

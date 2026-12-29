@@ -1,2 +1,3 @@
-- Filtro de loot: novo modo restrito (aba Filtro). No arquivo da classe, arma e armadura só aparecem se forem da sua build, de tier 5, com qualidade ou soquetes extras, ou base de topo de nível 82. Currency, únicos, joias, anéis, amuletos e cintos continuam aparecendo.
-- Baú (strongbox): lê também quando o quadro é largo e o mouse está longe do nome, ou quando a barra de vida passa por cima do texto; mostra quantos grupos de monstros o modificador soma e traduz "1 additional Rune" e parecidos.
+- Filtro de loot: o VERDE agora é só do que serve para a sua build. As outras cores são para vender ou avaliar.
+- Bases brancas e mágicas para vender (ciano) agora são escolhidas pelo preço no trade: só aparecem as que valem o mínimo de venda da sua configuração (5 ex por padrão). O programa consulta aos poucos, sem atrapalhar as suas buscas; a primeira vez leva mais de 1 hora.
+- Únicos: laranja quando a base pode trazer um único que vale (preços do poe.ninja); marrom quando é barato. Nenhum único fica escondido, porque todos servem para desencantar.

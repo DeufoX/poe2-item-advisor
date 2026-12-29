@@ -128,7 +128,10 @@ sozinho — não mexa no mouse uns segundos). O scan do mercado faz isso antes d
   (só o Scroll of Wisdom, do nível 65 em diante; dá para desligar na aba).
   O da classe nunca esconde únicos, joias, anéis, amuletos, cintos, itens com qualidade/soquetes extras nem raros de
   tier alto. Quer encher menos o inventário? Ligue o "Modo restrito": no arquivo da classe, arma e armadura só
-  aparecem se forem da build, de tier 5, com qualidade/soquetes extras ou base de topo de nível 82.
+  aparecem se forem da build, de tier 5, com qualidade/soquetes extras ou base branca que vende.
+  Cores: VERDE = serve para você. O resto é para vender ou avaliar: ciano = base branca/mágica que vale no trade;
+  laranja = único que pode valer (identifique); marrom = único barato (desencante); vermelho, rosa e roxo = currency.
+  O programa consulta os preços sozinho e aos poucos (a primeira vez leva mais de 1 hora) e refaz o filtro.
   No jogo: Opções → Jogo → Filtro de itens → escolha um deles. Ao gerar de novo, clique em Recarregar.
   Trocou de personagem? Escolha a build dele no programa (gera o filtro da classe) e troque o filtro no jogo.
 • Sessão: lê o log do jogo (Client.txt) e mostra tempo por mapa, mapas feitos, mortes, tempo parado em
