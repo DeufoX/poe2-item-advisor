@@ -109,8 +109,10 @@ sozinho — não mexa no mouse uns segundos). O scan do mercado faz isso antes d
   Anéis: Anel 1 e Anel 2 são buscados e comparados separados, cada um com o anel que você usa naquela posição.
   O duplo clique confere antes se o item ainda está à venda; se já saiu, a linha fica marcada como "saiu".
   Duplo clique abre o anúncio no site (o botão verde "Travel to Hideout" leva ao hideout do vendedor).
-• Revenda: anúncios bem abaixo do preço normal para comprar e revender — itens em lote (runas, essências,
-  omens…) no câmbio do trade, ou únicos da sua lista. O câmbio do trade deixa poucas buscas por minuto: é lento.
+• Revenda: o que comprar na Casa de Câmbio do jogo para revender com lucro (barato em Exalted, mais caro em Divine):
+  quanto pagar, por quanto vender e quantas unidades dão 1 Divine de lucro. Os preços são a média do dia no poe.ninja:
+  clique na linha, digite o preço que aparece no jogo e o programa diz se ainda vale. Teste com 1 unidade antes.
+  O outro modo procura únicos da sua lista anunciados abaixo do preço normal.
 • Economia: quanto vale cada moeda/item em Exalted e Chaos, e o que fazer (vender, juntar em lote, largar).
   O programa guarda as cotações e, depois de 12 h, diz em qual moeda vale guardar o saldo.
 • Filtro: cria dois filtros a partir do que você usa (NeverSink etc.) + destaques do programa (itens caros, bases

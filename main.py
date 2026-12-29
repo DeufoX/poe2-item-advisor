@@ -930,7 +930,7 @@ class App:
         ("Compras", "o que comprar para a etapa atual da build, slot por slot, com busca no trade."),
         ("Scan", "procura no mercado itens baratos que melhoram o seu equipamento atual "
                  "(filtros de slot, nota e preço; mostra quanto de DPS a arma aumenta)."),
-        ("Revenda", "acha anúncios bem abaixo do preço normal (moedas em lote e únicos) para comprar e revender."),
+        ("Revenda", "mostra o que comprar na Casa de Câmbio e revender com lucro, e únicos abaixo do preço normal."),
         ("Economia", "quanto vale cada moeda, runa, essência etc. em Exalted/Chaos e o que fazer com ela "
                      "(vender sozinha, juntar em lote ou largar)."),
         ("Filtro", "gera o filtro de loot \"PoE2 Advisor\" (geral) e um da sua classe, que esconde equipamento fraco; "

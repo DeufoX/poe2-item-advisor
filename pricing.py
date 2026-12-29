@@ -398,29 +398,6 @@ class Pricer:
             res.exalted = statistics.median(usable)
         return res
 
-    def exchange_offers(self, want_id, have="exalted", max_sleep=120):
-        """Ofertas do câmbio em lote do trade: quem vende 'want_id' recebendo 'have'.
-        Devolve (lista de {unit, stock, account, char}, link do site); unit = quanto de 'have' por unidade."""
-        q = {"exchange": {"status": {"option": "online"}, "have": [have], "want": [want_id]}, "engine": "new"}
-        self.rl.wait("exchange", max_sleep)
-        r = self._send("POST", f"{TRADE}/exchange/poe2/{quote(self.league)}", json=q)
-        self.rl.update("exchange", r.headers)
-        self._check(r, "Câmbio")
-        data = r.json()
-        out = []
-        for e in (data.get("result") or {}).values():
-            lst = (e or {}).get("listing") or {}
-            for o in lst.get("offers", []):
-                pay, get = o.get("exchange") or {}, o.get("item") or {}
-                if pay.get("currency") != have or not get.get("amount"):
-                    continue
-                out.append({"unit": pay.get("amount", 0) / get["amount"], "stock": get.get("stock") or 0,
-                            "account": (lst.get("account") or {}).get("name", ""),
-                            "char": (lst.get("account") or {}).get("lastCharacterName", "")})
-        out.sort(key=lambda o: o["unit"])
-        url = (f"https://www.pathofexile.com/trade2/exchange/poe2/{quote(self.league)}/{data.get('id', '')}")
-        return out, url
-
     def price_unique(self, name, base=""):
         q = {"query": {"status": {"option": self.status}, "name": name,
                        "filters": {"type_filters": {"filters": {"rarity": {"option": "unique"}}}}},

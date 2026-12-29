@@ -109,7 +109,8 @@ e compacte. Cada cópia guarda config, cache e equipamento na própria pasta. O 
 
 ## Recursos de dinheiro (dez/2026)
 
-- `tab_flip.py` / `pricing.exchange_offers`: revenda (câmbio em lote do trade abaixo do normal; únicos baratos).
+- `flips.py` / `tab_flip.py`: revenda (diferença entre o preço em Exalted e em Divine na Casa de Câmbio, pelo
+  poe.ninja, sem login; únicos baratos pelo trade). O câmbio em lote do site do trade passou a exigir login.
 - `economy.py` / `tab_economy.py`: valores do poe.ninja e histórico próprio do câmbio (`cache/cambio_historico.json`).
 - `loot_filter.py` / `tab_filter.py`: gera, em `Documents\My Games\Path of Exile 2`, `PoE2 Advisor.filter` (destaques +
   filtro escolhido no jogo, lido de `poe2_production_Config.ini`, sem esconder currency) e

@@ -1,3 +1,3 @@
-- Filtro de loot: o Scroll of Wisdom não aparece mais do nível 65 em diante. Para voltar a ver, desmarque "Esconder Scroll of Wisdom" na aba Filtro.
-- Corrigido: o Path of Building não importa as missões da campanha, e o programa mostrava 10% a menos de fogo, frio e raio, menos vida e quase nenhum Spirit. Agora as missões dos atos que você já passou entram na conta. Se você não fez alguma, marque as que fez no PoB, na aba Configuration.
-- Corrigido: em habilidades corpo a corpo novas (Eviscerate, Engage, Cyclone e outras) o cálculo ignorava o que só vale para corpo a corpo, como o dano da Heavy Swing e "increased Melee Damage".
+- Aba Revenda: lista nova do que comprar na Casa de Câmbio do jogo para revender com lucro. Mostra quanto pagar, por quanto vender e quantas unidades dão 1 Divine de lucro. Não precisa de login.
+- Conferência na aba Revenda: digite o preço que aparece no jogo e o programa diz se ainda vale a pena.
+- O modo antigo "Itens em lote" saiu, porque o site do trade passou a exigir login para essa consulta.
