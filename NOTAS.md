@@ -1,2 +1,2 @@
-- Monstros de essência: com o mouse em cima do monstro preso, aperte o mesmo botão que avalia itens. O programa mostra quanto valem as essências e se compensa jogar Exalted ou Vaal Orb.
-- Baús (strongbox): com o mouse em cima do baú, o mesmo botão lê os modificadores e diz se é melhor abrir assim ou qual currency jogar.
+- Monstro de essência: o programa agora olha os ícones embaixo do monstro e mostra só o próximo passo. Depois de usar o Exalted, ele diz se vale a Vaal Orb ou se é melhor abrir assim.
+- A conta do Exalted agora considera que a essência nova pode ser Perfect, não só Greater.

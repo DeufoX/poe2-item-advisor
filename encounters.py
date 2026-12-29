@@ -6,10 +6,14 @@ poe.ninja. Não clica em nada.
 As chances da Vaal Orb no monstro de essência são da comunidade (Game Rant/Maxroll, patch 0.5), não oficiais. Para o
 baú não há chance publicada: o conselho é por regra (tipo do baú e modificadores).
 """
+import base64
 import difflib
+import math
 import re
 import statistics
 from dataclasses import dataclass, field
+
+from PIL import Image
 
 import ground_reader
 
@@ -42,16 +46,65 @@ FREE, REROLL, ADD, NOTHING, UPGRADE = 0.35, 0.35, 0.25, 0.04, 0.01      # Vaal O
 NEXT = {"Lesser": "", "": "Greater"}
 
 
+# ícones que o jogo põe embaixo do monstro (12x12 RGB): dizem o que ainda dá para usar
+ICONS = {
+    "exalted": (
+        "Tkk7T0c7Vk1BWlJCXllIcmtWXFVAWlNBXlg/XFY9U008VU09LSgeGBYSHh4YKyQcp52D2dK8koh1W04/KCccGx0WGBcSPTssJiEZ"
+        "FhUQHBwWdHBeoJiIvLGToIpnlYJehXVbJCMbExIONDEoIh0WNjQrv7idmo16dWpOVk86n45rjnlddmVKcWhUPzsvLikhJyAafnZf"
+        "rJ2Ce21VZVdAdmVNSkU1t6mBp5ZyoIpnUEY0LSYcJh4YMzErhnljY1Q4RjgiRzslRT4rW086mopaYVI3bls0KCIaLicehHdcbmtf"
+        "WlVGQzklJiEZMywfRzwncV4/W0YoRDkpIB0VLighRDwvQzUiKSwnIiMfGxgTOC0eRzokZl1IWEktRjwrGRcTHxkUNi8jSTwoJCMY"
+        "NisYPDIbRTsrWk46ZFU2Xk04ExQOGBUTGxYRISIcMjcxOjcvKSUYNSwecmNGbV9KODIlEhMNCgoIFxQQHBYSDAwKDhANLS0pSkpE"
+        "QkA9NzQrNC4oCwwJCwsICQkHExENFhQNCwsGDQ0IDAwHFhcSEA4KCQoGDAsIDQwJDQwJDg0KEQ8L"),
+    "vaal": (
+        "TEk3TUg4U04+W1RCW1M/WE46XFVAWlM/X1hCXlZAU005Uk45LCcdGhcSNB8XSzgrPiIabjshdFAwMiUeSDYtJB4YGRcSPTotJSIY"
+        "VB8azFFCkko4yj4075t23WFCjy8kx2NWvkIlNRgRNDAmKB4Wvj82tj40dCwk5lhD43pI+Kls00Itsl5K8F4+qC8lLSggUD81pD0u"
+        "pEo7Ww4NaB4UtWtGkUItpUMrsV5KyVc9ylRDLiUfR0EydT0xm003dSQhfygc1Vw5tUo2u0c0vW5Sky4bs3JXKCIaYldLukMzkjs0"
+        "Ww4HUxANfCUanjkokjgjokk2t047zW5THh4VKiEhZx8idy4mMg0IPAwIQRILOwsGRAsLgSwjbTcsgiwgGBcSHxkVSRwmMRMOchoV"
+        "VxYRUhYMWx0RYh4YGwoGUhANMxIPFhcRGxURPh8iq09JbywjiCoijjgjnzQnfDswrF87hy0lCgsKFBMQGxURCwwKVicrWDAlKhgR"
+        "MxUPJA8MQScoXighFxAMCAoIEA8MGRMNDAwHDg4JCwwHDAwIDg0KCgoHCwoHCwsGDAwGDQwHEA8K")}
+ICON_SIZE, ICON_DOWN, ICON_SIDE = 52 / 563, 54.5 / 563, 31.5 / 563      # em relação à largura da frase do monstro
+
+
+def _norm(raw):
+    m = sum(raw) / len(raw)
+    d = [v - m for v in raw]
+    s = math.sqrt(sum(v * v for v in d)) or 1
+    return [v / s for v in d]
+
+
+_ICONS = {k: _norm(base64.b64decode(v)) for k, v in ICONS.items()}
+
+
+def read_icons(img, mark, floor=0.72):
+    """{'exalted', 'vaal'} que aparecem embaixo da frase do monstro (um no meio, ou dois lado a lado)."""
+    w = mark.w
+    size, found = w * ICON_SIZE, {}
+    img = img.convert("RGB")
+    for side in (0, -1, 1):
+        for dx in (-0.006, 0, 0.006):
+            for dy in (-0.008, -0.004, 0, 0.004, 0.008):
+                cx, cy = mark.cx + w * (side * ICON_SIDE + dx), mark.cy + w * (ICON_DOWN + dy)
+                box = tuple(round(v) for v in (cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2))
+                if box[0] < 0 or box[1] < 0 or box[2] > img.width or box[3] > img.height:
+                    continue
+                px = _norm(img.crop(box).resize((12, 12), Image.BOX).tobytes())
+                for name, tpl in _ICONS.items():
+                    score = sum(a * b for a, b in zip(px, tpl))
+                    if score > found.get(name, (0,))[0]:
+                        found[name] = (score, side)
+    return {n for n, (score, _) in found.items() if score >= floor}
+
+
 def tier(name):
     first = name.split()[0]
     return "Corrupted" if name in CORRUPTED else first if first in ("Lesser", "Greater", "Perfect") else ""
 
 
 def read_essences(lines, names):
-    """(essências, já corrompido) do monstro preso; ([], False) se a tela não mostra um."""
+    """(essências, já corrompido, frase do monstro) do monstro preso; ([], False, None) se a tela não mostra um."""
     mark = next((l for l in lines if _is_mark(l.text)), None)
     if mark is None:
-        return [], False
+        return [], False, None
     known = {n: o for n, o in names.items() if ESSENCE.search(n)}
     found, corrupted = [], False
     for l in sorted(lines, key=lambda l: l.y):
@@ -64,7 +117,7 @@ def read_essences(lines, names):
             hit = t if t in known else next(iter(difflib.get_close_matches(t, known, 1, 0.86)), None)
             if hit and tier(known[hit]).lower() in ("", "corrupted", t.split()[0]):
                 found.append(known[hit])
-    return found, corrupted
+    return found, corrupted, mark
 
 
 def _is_mark(text):
@@ -89,7 +142,8 @@ def essence_math(values, pools, exalt, vaal):
     """Ganho médio (já sem o custo) de usar Exalted e de usar Vaal Orb. values: [(tier, valor)]."""
     mean = {t: statistics.mean(v) for t, v in pools.items() if v}
     now = sum(v for _, v in values)
-    extra = mean.get("Greater", 0)                       # a essência que entra: conta como Greater
+    new = [v for t in ("Greater", "Perfect") for v in pools.get(t, [])]      # a que entra pode ser das duas
+    extra = statistics.mean(new) if new else 0
     reroll = sum(mean.get(t, v) for t, v in values) - now
     up = 0
     greater = [v for t, v in values if t == "Greater"]
@@ -97,11 +151,12 @@ def essence_math(values, pools, exalt, vaal):
         up = mean.get("Corrupted", 0) - min(greater)
     elif any(t in NEXT for t, _ in values):
         up = sum(mean.get(NEXT[t], v) - v for t, v in values if t in NEXT)
-    return {"now": now, "exalt": extra - exalt, "exalt_typical": statistics.median(pools.get("Greater") or [0]),
+    return {"now": now, "exalt": extra - exalt, "exalt_typical": statistics.median(new or [0]),
             "vaal": REROLL * reroll + ADD * extra + UPGRADE * up - vaal, "reroll": reroll}
 
 
-def essence_panel(found, corrupted, pricer):
+def essence_panel(found, corrupted, pricer, icons=None):
+    """icons: o que read_icons achou ({'exalted', 'vaal'}); None = não deu para olhar."""
     pricer.load_ninja()
     values = [(tier(n), pricer.ninja_value(n) or 0) for n in found]
     exalt, vaal = pricer.ninja_value("Exalted Orb") or 1, pricer.ninja_value("Vaal Orb")
@@ -116,36 +171,35 @@ def essence_panel(found, corrupted, pricer):
     if not pools.get("Greater") or not vaal:
         p.head, p.level = "SEM PREÇO AGORA: não dá para fazer a conta", "info"
         return p
-    m = essence_math(values, pools, exalt, vaal)
-    use_ex, use_vaal = m["exalt"] > exalt * 0.25, m["vaal"] > vaal * 0.25
-    if use_ex and use_vaal:
-        p.head = "EXALTED PRIMEIRO, VAAL ORB DEPOIS"
-    elif use_ex:
-        p.head = "JOGUE UM EXALTED E ABRA (não corrompa)" if m["vaal"] < 0 else "JOGUE UM EXALTED E ABRA"
-    elif use_vaal:
-        p.head = "VALE CORROMPER COM VAAL ORB"
-    else:
+    if icons is not None and not icons:
         p.head = "ABRA ASSIM"
-    if use_vaal:
-        p.level = "mid"                                  # aposta: dá lucro na média, não em cada monstro
-    if use_ex:
+        p.notes.append(("info", "Não há ícone de currency embaixo do monstro: não dá para usar mais nada nele."))
+        return p
+    m = essence_math(values, pools, exalt, vaal)
+    can_ex, can_vaal = (icons is None or "exalted" in icons), (icons is None or "vaal" in icons)
+    use_ex, use_vaal = can_ex and m["exalt"] > exalt * 0.25, can_vaal and m["vaal"] > vaal * 0.25
+    if use_ex:                                           # um passo por vez: a Vaal Orb tranca o monstro
+        p.head = "JOGUE UM EXALTED"
         p.notes.append(("good", f"Exalted ({ex(exalt)}): entra mais uma essência. Na média vale "
-                                f"{ex(m['exalt'] + exalt)}, mas metade vale menos de {ex(m['exalt_typical'])}. "
-                                "Só dá se o ícone do Exalted aparecer embaixo do monstro (talento do Atlas)."))
+                                f"{ex(m['exalt'] + exalt)}, mas metade vale menos de {ex(m['exalt_typical'])}."
+                        + ("" if icons else " Só dá se o ícone do Exalted aparecer embaixo do monstro.")))
+        p.notes.append(("info", "Depois aperte o botão de novo: ele diz se vale a Vaal Orb com as essências novas."
+                        if can_vaal else "Depois pode abrir."))
+        return p
     if use_vaal:
-        p.notes.append(("mid", f"Vaal Orb ({ex(vaal)}): lucro médio de ~{ex(m['vaal'])}, mas é aposta. As essências são "
-                               "baratas, então você tem pouco a perder se elas trocarem."
-                               if m["reroll"] > 0 else
-                               f"Vaal Orb ({ex(vaal)}): lucro médio de ~{ex(m['vaal'])}, mas é aposta."))
-    elif m["reroll"] < 0:
-        p.notes.append(("bad", "Não corrompa: a Vaal Orb pode trocar essas essências por outras mais baratas."))
-    else:
-        p.notes.append(("bad", f"Vaal Orb ({ex(vaal)}) não se paga aqui."))
-    if use_vaal and any(t == "Greater" for t, _ in values):
-        p.notes.append(("info", f"Raro (~1%): uma Greater vira corrompida (média de {ex(statistics.mean(pools['Corrupted']))})."
-                        if pools.get("Corrupted") else "Raro (~1%): uma Greater vira corrompida."))
-    if use_vaal:
-        p.notes.append(("info", "Chances da Vaal Orb: estimativa da comunidade, não oficial."))
+        p.head, p.level = "JOGUE A VAAL ORB", "mid"      # aposta: dá lucro na média, não em cada monstro
+        p.notes.append(("mid", f"Vaal Orb ({ex(vaal)}): lucro médio de ~{ex(m['vaal'])}, mas é aposta."
+                        + (" As essências são baratas, então você tem pouco a perder se elas trocarem."
+                           if m["reroll"] > 0 else "")))
+        if any(t == "Greater" for t, _ in values) and pools.get("Corrupted"):
+            p.notes.append(("info", "Raro (~1%): uma Greater vira corrompida (média de "
+                                    f"{ex(statistics.mean(pools['Corrupted']))})."))
+        p.notes.append(("info", "Chances da Vaal Orb: estimativa da comunidade, não oficial. Não quer apostar? Abra assim."))
+        return p
+    p.head = "ABRA ASSIM"
+    if can_vaal:
+        p.notes.append(("bad", "Não corrompa: a Vaal Orb pode trocar essas essências por outras mais baratas."
+                        if m["reroll"] < 0 else f"Vaal Orb ({ex(vaal)}) não se paga aqui."))
     return p
 
 
@@ -290,9 +344,9 @@ def box_panel(b, price):
 
 def find(img, lines, cursor, names, pricer):
     """Panel do monstro de essência ou do baú que está na tela; None se não há nenhum dos dois."""
-    found, corrupted = read_essences(lines, names)
+    found, corrupted, mark = read_essences(lines, names)
     if found:
-        return essence_panel(found, corrupted, pricer)
+        return essence_panel(found, corrupted, pricer, read_icons(img, mark))
     b = read_box(lines, cursor, lambda l: ground_reader._rarity_from_color(img, l))
     if b:
         pricer.load_ninja()
