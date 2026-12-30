@@ -8,13 +8,14 @@ import campaign
 import theme
 from theme import BG, BRONZE, CARD, FG, GOLD, MUTED
 
-MAP_K = 0.31            # o minimapa ocupa mais ou menos esta parte da altura da tela, no canto de cima à direita
+MAP_K = 0.28            # largura do minimapa (canto de cima à direita), em relação à altura da tela
+MAX_RATIO = 2.4         # em tela mais larga que isso (32:9) o jogo desenha no meio, com faixas pretas dos lados
 WRAP = 330
 BOON_SECS = 20          # o lembrete da Expedição só fica no começo do mapa
 
 
 def game_rect():
-    """(esquerda, topo, direita, baixo) da janela do jogo, se ela estiver na frente."""
+    """(esquerda, topo, direita, baixo) da imagem do jogo, sem as faixas pretas, se ele estiver na frente."""
     u = ctypes.windll.user32
     u.GetForegroundWindow.restype = ctypes.c_void_p
     hwnd = ctypes.c_void_p(u.GetForegroundWindow())
@@ -25,7 +26,8 @@ def game_rect():
     r, p = ctypes.wintypes.RECT(), ctypes.wintypes.POINT(0, 0)
     if not u.GetClientRect(hwnd, ctypes.byref(r)) or not u.ClientToScreen(hwnd, ctypes.byref(p)):
         return None
-    return p.x, p.y, p.x + r.right, p.y + r.bottom
+    bar = max(0, int(r.right - r.bottom * MAX_RATIO) // 2)
+    return p.x + bar, p.y, p.x + r.right - bar, p.y + r.bottom
 
 
 class CampaignHint:
