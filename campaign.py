@@ -97,6 +97,16 @@ REWARDS = (
 )
 BY_ID = {r.id: r for r in REWARDS}
 
+# bônus permanentes da Expedição (endgame): Verisium Remnant com 10 runas, área 78+. Da melhor para a menos urgente.
+# O "place" é o nome do item na lista de recompensas do Remnant.
+BOONS = (
+    Reward("vorana", 7, "Vorana's Boon", (), "", "+5% de todas as resistências elementais"),
+    Reward("medved", 7, "Medved's Boon", (), "", "5% mais vida máxima e 5% mais mana máxima"),
+    Reward("olroth", 7, "Olroth's Boon", (), "", "1 ponto de passiva de conjunto de armas"),
+    Reward("uhtred", 7, "Uhtred's Boon", (), "", "+10 de Espírito"),
+)
+BOON_LEVEL = 78
+
 # quantos personagens da amostra escolheram cada opção (na ordem de "options")
 SAMPLE = {
     "Monk3": ("Acolyte of Chayula", {"relic": (2, 3), "venom": (2, 1, 2), "shark": (5, 0), "tawhoa": (1, 4),
@@ -175,6 +185,14 @@ class Tracker:
                 if r:
                     st["done"].append(r.id)
             self.cfg["campaign_ts"] = t
+
+    def boons(self, guide):
+        """Bônus da Expedição que ainda faltam."""
+        done = self.state(guide)["done"]
+        return [b for b in BOONS if b.id not in done]
+
+    def boon_hints(self, guide):
+        return "Se tiver Expedição: Remnant de 10 runas", [Hint(b.id, False, b.place, b.gain) for b in self.boons(guide)]
 
     def hints(self, code, guide, quests=None, ascendancy="", defence="", limit=5):
         """(título, [Hint]) para o mapa atual. Na cidade: o que ficou para trás ou falta entregar neste ato."""

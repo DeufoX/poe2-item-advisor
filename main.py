@@ -2615,6 +2615,7 @@ class App:
         if not shot:
             self._copy_failed()
             return
+        guide = self.guide_cb.get()
 
         def work():
             lines = None
@@ -2622,7 +2623,7 @@ class App:
                 lines = ocr.read_lines(shot[0])
                 names = rewards.names_of(self.pricer)
                 found = rewards.read_screen(shot[0], lines, names)
-                panel = rewards.panel(rewards.price(found, self.pricer)) if found else \
+                panel = rewards.panel(rewards.price(found, self.pricer), self.campaign.track.boons(guide)) if found else \
                     encounters.find(shot[0], lines, shot[1], names, self.pricer)
                 if panel:
                     self.q.put(("call", self._show_panel, panel))

@@ -7,6 +7,7 @@ import difflib
 import re
 from dataclasses import dataclass
 
+import campaign
 import encounters
 import ocr
 
@@ -105,6 +106,7 @@ def _even(ys):
 def names_of(pricer):
     names = {n.lower(): n for n in pricer.trade_currency_names.values() if n}
     names.update({r["name"].lower(): r["name"] for r in pricer.ninja_rows})
+    names.update({b.place.lower(): b.place for b in campaign.BOONS})
     return names
 
 
@@ -126,9 +128,26 @@ def ranking(rewards):
     return sorted(rewards, key=lambda r: (r.total is None, -(r.total or 0), r.y))
 
 
-def panel(found):
-    """A janelinha da lista: qual pegar e o preço de cada opção."""
+def panel(found, missing=campaign.BOONS):
+    """A janelinha da lista: qual pegar e o preço de cada opção. Bônus permanente que falta ("missing") ganha de tudo."""
     pick = best(found)
+    boons = {b.place: b for b in campaign.BOONS}
+    want = next((b for b in missing if any(r.name == b.place for r in found)), None)
+    if want or any(r.name in boons for r in found):
+        rows = [(r.name, boons[r.name].gain, "" if boons[r.name] in missing else "você já tem",
+                 "good" if boons[r.name] is want else "info") for r in found if r.name in boons]
+        rows += [(f"{r.qty}x {r.name}", "sem preço" if r.total is None else encounters.ex(r.total), "",
+                  "good" if not want and r is pick else "") for r in ranking(found) if r.name not in boons]
+        if want:
+            return encounters.Panel("Qual recompensa pegar", f"PEGUE: {want.place}", "good",
+                                    f"Bônus permanente: {want.gain}", rows, [
+                                        ("mid", "São 9 ondas de monstros. No fim: Shatter Remnant, pegue o item e clique "
+                                                "nele com o botão direito; sem isso o bônus não conta."),
+                                        ("info", "Já tem esse? Marque \"Peguei\" no aviso do começo do mapa.")])
+        found = [r for r in found if r.name not in boons]
+        head = f"PEGUE: {pick.qty}x {pick.name}" if pick else "NENHUMA TEM PREÇO NO POE.NINJA"
+        return encounters.Panel("Qual recompensa pegar", head, "good" if pick else "info",
+                                f"Vale {encounters.ex(pick.total)}" if pick else "", rows)
     rows = [(f"{r.qty}x {r.name}", "sem preço" if r.total is None else encounters.ex(r.total),
              "vende devagar" if r.slow else "",
              "good" if r is pick else "info" if r.total is None or r.slow else "") for r in ranking(found)]

@@ -1,6 +1,7 @@
 """Aviso pequeno perto do minimapa com os bônus permanentes do mapa (campaign.py). Só aparece com o jogo na frente."""
 import ctypes
 import ctypes.wintypes
+import time
 import tkinter as tk
 
 import campaign
@@ -9,6 +10,7 @@ from theme import BG, BRONZE, CARD, FG, GOLD, MUTED
 
 MAP_K = 0.31            # o minimapa ocupa mais ou menos esta parte da altura da tela, no canto de cima à direita
 WRAP = 330
+BOON_SECS = 20          # o lembrete da Expedição só fica no começo do mapa
 
 
 def game_rect():
@@ -33,6 +35,7 @@ class CampaignHint:
         self.win = None
         self.key = None                      # o que está desenhado
         self.closed = None                   # visita em que você fechou o aviso
+        self.boons_off = False               # fechou o lembrete da Expedição: só volta ao reabrir o programa
         self.log = None
         app.root.after(2500, self._tick)
 
@@ -57,7 +60,11 @@ class CampaignHint:
         quests = next((s.quests for s in stages if s.quests), None)
         asc = next((s.ascendancy for s in stages if s.ascendancy), "")
         prof = self.app.profile
-        title, hints = self.track.hints(cur.code, guide, quests, asc, prof.defence if prof else "")
+        boons = cur.kind in ("mapa", "endgame")
+        if boons:
+            title, hints = self.track.boon_hints(guide) if self._boon_time(cur) else ("", [])
+        else:
+            title, hints = self.track.hints(cur.code, guide, quests, asc, prof.defence if prof else "")
         if not hints or self.closed == cur.start:
             return self.hide()
         key = (title, tuple(hints), rect)
@@ -65,13 +72,20 @@ class CampaignHint:
             self.key = key
             self._draw(title, hints, rect, cur)
 
+    def _boon_time(self, cur):
+        """Começo de um mapa novo onde o Remnant de 10 runas pode sair (voltar pelo portal não conta)."""
+        if self.boons_off or cur.level < campaign.BOON_LEVEL or time.time() - cur.start > BOON_SECS:
+            return False
+        return not any(v is not cur and (v.code, v.seed) == (cur.code, cur.seed) for v in self.log.visits)
+
     def hide(self):
         if self.win is not None:
             self.win.destroy()
             self.win = None
 
-    def _close(self, start):
-        self.closed = start
+    def _close(self, cur):
+        self.closed = cur.start
+        self.boons_off = self.boons_off or cur.kind in ("mapa", "endgame")
         self.hide()
 
     def _done(self, rid):
@@ -95,7 +109,7 @@ class CampaignHint:
         lbl.pack(side="left")
         x = tk.Label(head, text="✕", bg=BG, fg=MUTED, font=("Segoe UI", 9), cursor="hand2", padx=4)
         x.pack(side="right")
-        x.bind("<Button-1>", lambda e: self._close(cur.start))
+        x.bind("<Button-1>", lambda e: self._close(cur))
         for wd in (head, lbl):
             wd.bind("<ButtonPress-1>", self._drag_start)
             wd.bind("<B1-Motion>", self._drag_move)

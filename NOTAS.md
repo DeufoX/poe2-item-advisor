@@ -1,4 +1,3 @@
-- Novo: aviso dos bônus permanentes da campanha. Ao entrar num mapa que tem um (Espírito, vida, resistência, pontos de passiva), aparece ao lado do minimapa o que matar ou pegar e o que você ganha.
-- Quando há escolha (tatuagens, Venom Draught, relíquias...), ele indica a opção do guia ou, se o guia não diz, a mais usada no poe.ninja.
-- Na cidade, lembra o que ficou para trás. Pontos de passiva somem sozinhos; nos outros, clique em "Peguei". Dá para arrastar ou desligar lá em cima.
-- (1.5.21) Time-Lost: o raio da joia (Small, Medium ou Large) entra nas contas do craft e do Scan.
+- Novo: bônus permanentes da Expedição (Vorana's, Medved's, Olroth's e Uhtred's Boon). Na lista de recompensas do Remnant, o programa manda pegar o que falta, e um lembrete curto aparece no começo dos mapas de nível 78 ou mais.
+- (1.5.22) Aviso dos bônus permanentes da campanha ao lado do minimapa: o que matar ou pegar, o que você ganha e qual opção escolher.
+- (1.5.22) Na cidade, lembra o que ficou para trás. Pontos de passiva somem sozinhos; nos outros, clique em "Peguei". Dá para arrastar ou desligar lá em cima.

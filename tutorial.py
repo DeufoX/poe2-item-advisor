@@ -154,7 +154,11 @@ Bônus da campanha: ao entrar num mapa com bônus permanente (Espírito, vida, r
 pequeno aparece ao lado do minimapa com o que matar ou pegar e o que você ganha. ★ = Espírito, pontos e espaço de charm.
 Quando há escolha, ele indica a opção do guia ou, se o guia não diz, a mais usada no poe.ninja. Na cidade, lembra o que
 ficou para trás. Os pontos de passiva somem sozinhos (o log do jogo avisa); nos outros, clique em "✔ Peguei". Arraste
-pelo título para mudar de lugar. Personagem novo recomeça a lista. Para desligar: "Avisar bônus da campanha no mapa".
+pelo título para mudar de lugar. Personagem novo recomeça a lista.
+No endgame (área 78+), um lembrete curto no começo do mapa mostra os bônus permanentes da Expedição que faltam
+(Vorana's, Medved's, Olroth's e Uhtred's Boon). Eles saem de Remnant com 10 runas; na lista de recompensas, o programa
+manda pegar o que falta. Já tem algum? Clique em "✔ Peguei". O ✕ esconde o lembrete até reabrir o programa.
+Para desligar tudo: "Avisar bônus da campanha no mapa".
 
 A janelinha: arraste pelo título; "📌 Fixar aqui" faz ela abrir sempre no mesmo lugar; Ctrl+Alt+H esconde ou
 mostra de novo a última avaliação.
