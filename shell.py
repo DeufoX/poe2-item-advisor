@@ -222,6 +222,8 @@ class Shell:
         self.hot = []
         y = z(8) + em.height + z(12)
         cv.coords(self.name, sw // 2, y)
+        for _, txt in self.nav.values():
+            cv.itemconfigure(txt, font=(self.f_nav[0], 10 if sw < z(200) else 12))
         step = z(38 if small else 50)
         y += z(20 if small else 28) + step // 2
         bottom = h - z(60)

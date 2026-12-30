@@ -1,4 +1,5 @@
-- Visual novo no programa inteiro: menu na esquerda, molduras trabalhadas e tudo mais limpo. As 11 abas viraram 7 telas.
+- Títulos com a letra Cinzel, no estilo do jogo.
+- (1.6.0) Visual novo no programa inteiro: menu na esquerda, molduras trabalhadas e tudo mais limpo. As 11 abas viraram 7 telas.
 - Comprar: o boneco mostra suas peças com a imagem e a nota de cada uma. Clique numa peça e ele procura só ela no mercado.
 - Os anúncios aparecem em cartões, com a imagem do item, o que muda no seu personagem e o preço.
 - Tela Item: o último item lido e os anteriores. A janelinha do jogo e o aviso do minimapa também mudaram de visual.

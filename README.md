@@ -16,7 +16,8 @@ Em **Releases**, baixe o `PoE2-Item-Advisor.zip`, extraia numa pasta sua (ex.: D
 do menu, baixa e instala as versões novas; config, equipamento e cache ficam como estão.
 
 Ferramenta não oficial, sem ligação com a Grinding Gear Games. `pob_engine/_SimpleGraphic.def.lua` vem do
-Path of Building Community (licença MIT).
+Path of Building Community (licença MIT). A fonte dos títulos é a Cinzel
+(The Cinzel Project Authors, licença SIL OFL 1.1, em `assets/fonts/Cinzel-OFL.txt`).
 
 ## Como usar (pelo código)
 
