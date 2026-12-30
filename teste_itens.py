@@ -95,7 +95,7 @@ SAMPLES = {"anel raro": RING, "arco raro": BOW, "botas mágicas": BOOTS, "único
 def main():
     with_price = "--preco" in sys.argv
     guides = build_loader.discover()
-    guide = next(g for g in guides if "SPARK" in g)
+    guide = next((g for g in guides if "SPARK" in g), next(iter(guides)))
     stage = guides[guide][-1]
     prof = BuildProfile.from_stage(stage)
     print(f"Build: {guide} / {stage.name} — defesa: {prof.defence}\n")

@@ -12,6 +12,7 @@ _TS = r"^(\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2})"
 RE_GEN = re.compile(_TS + r'.*Generating level (\d+) area "([^"]+)"(?: with seed (\d+))?')
 RE_SCENE = re.compile(_TS + r".*\[SCENE\] Set Source \[([^\]]+)\]")
 RE_LEVEL = re.compile(_TS + r".*\] : (\S+) \(([^)]+)\) is now level (\d+)")
+RE_POINTS = re.compile(_TS + r".*\] : You have received 2 Weapon Set Passive Skill Points")
 RE_SLAIN = re.compile(_TS + r".*\] : (\S+) has been slain")
 
 
@@ -104,13 +105,14 @@ class ClientLog:
         self.pos = 0
         self.visits = []
         self.deaths = []           # timestamps
+        self.points = []           # (quando, código do mapa) dos 2 pontos de passiva das missões
         self.level = None          # (personagem, classe, nível, quando)
         self.since = time.time()
 
     def start(self, since, backlog_bytes=12_000_000):
         """Começa a ler a partir de 'since' (lendo o fim do arquivo para recuperar a sessão)."""
         self.since = since
-        self.visits, self.deaths = [], []
+        self.visits, self.deaths, self.points = [], [], []
         if not self.path:
             return
         size = self.path.stat().st_size
@@ -156,6 +158,11 @@ class ClientLog:
                 m = RE_LEVEL.match(line)
                 if m:
                     self.level = (m.group(2), m.group(3), int(m.group(4)), _ts(m.group(1)))
+                    changed = True
+            elif "Weapon Set Passive Skill Points" in line:
+                m = RE_POINTS.match(line)
+                if m and self.visits and _ts(m.group(1)) >= self.since:
+                    self.points.append((_ts(m.group(1)), self.visits[-1].code))
                     changed = True
             elif "has been slain" in line:
                 m = RE_SLAIN.match(line)

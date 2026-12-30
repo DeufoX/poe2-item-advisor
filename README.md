@@ -80,6 +80,8 @@ O programa lê sozinho os arquivos `.build` que o Mobalytics exporta para o jogo
   Confira com a tela do personagem (tecla C). Quando reimportar e salvar no PoB, o programa recarrega em poucos segundos. O programa nunca vê
   sua senha: o login é feito só no PoB.
 - **Gemas da build**: habilidades e suportes da etapa.
+- **Bônus da campanha**: ao entrar num mapa com bônus permanente (Espírito, vida, resistência, pontos), um aviso ao
+  lado do minimapa diz o que matar ou pegar, o que você ganha e qual opção escolher (do guia ou a mais usada).
 
 Todas as buscas usam só anúncios de **compra instantânea** (os que têm o botão Travel to Hideout).
 Para incluir também os "In Person", mude `trade_status` para `available` no `config.json`.

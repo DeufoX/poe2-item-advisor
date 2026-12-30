@@ -150,6 +150,12 @@ sozinho — não mexa no mouse uns segundos). O scan do mercado faz isso antes d
 "Seguir o jogo" (lá em cima): pelo log do jogo o programa ajusta sozinho o seu nível, o ato (penalidade de
 resistência) e a etapa do guia enquanto você está na campanha. As etapas de endgame você escolhe.
 
+Bônus da campanha: ao entrar num mapa com bônus permanente (Espírito, vida, resistência, pontos de passiva), um aviso
+pequeno aparece ao lado do minimapa com o que matar ou pegar e o que você ganha. ★ = Espírito, pontos e espaço de charm.
+Quando há escolha, ele indica a opção do guia ou, se o guia não diz, a mais usada no poe.ninja. Na cidade, lembra o que
+ficou para trás. Os pontos de passiva somem sozinhos (o log do jogo avisa); nos outros, clique em "✔ Peguei". Arraste
+pelo título para mudar de lugar. Personagem novo recomeça a lista. Para desligar: "Avisar bônus da campanha no mapa".
+
 A janelinha: arraste pelo título; "📌 Fixar aqui" faz ela abrir sempre no mesmo lugar; Ctrl+Alt+H esconde ou
 mostra de novo a última avaliação.
 

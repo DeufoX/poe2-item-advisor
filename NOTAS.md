@@ -1,3 +1,4 @@
-- Time-Lost: o programa agora usa o raio da joia (Small, Medium ou Large) nas contas. Antes, no craft e nas joias do trade, o raio se perdia e elas pareciam não render nada.
-- O Scan de joias passa a procurar também Time-Lost com raio aumentado, para os espaços da árvore.
-- (1.5.20) Mod "while Surrounded" da peça que você já usa entra na conta, e aviso de runa com limite de 1 repetida.
+- Novo: aviso dos bônus permanentes da campanha. Ao entrar num mapa que tem um (Espírito, vida, resistência, pontos de passiva), aparece ao lado do minimapa o que matar ou pegar e o que você ganha.
+- Quando há escolha (tatuagens, Venom Draught, relíquias...), ele indica a opção do guia ou, se o guia não diz, a mais usada no poe.ninja.
+- Na cidade, lembra o que ficou para trás. Pontos de passiva somem sozinhos; nos outros, clique em "Peguei". Dá para arrastar ou desligar lá em cima.
+- (1.5.21) Time-Lost: o raio da joia (Small, Medium ou Large) entra nas contas do craft e do Scan.

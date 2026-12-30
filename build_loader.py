@@ -87,6 +87,7 @@ class BuildStage:
     skills: list = field(default_factory=list)
     order: int = 0
     json_guide: str = ""  # nome do guia gravado dentro do arquivo
+    quests: dict = field(default_factory=dict)   # recompensas da campanha que o guia manda escolher (campaign.py)
 
     @property
     def title(self):
@@ -196,6 +197,9 @@ def load_stage(path: Path) -> BuildStage:
                        link=data.get("link", ""), ascendancy=data.get("ascendancy", ""),
                        json_guide=json_guide or json_full)
     stage.order = _stage_order(stage.name)
+    # "advisor_quests": {"venom": "Venom Draught of Clarity"...}, acrescentado pelo programa (o formato não tem isso)
+    q = data.get("advisor_quests")
+    stage.quests = q if isinstance(q, dict) else {}
     # "advisor_jewels": joias que o programa acrescenta ao arquivo (o formato do site não tem joia)
     jewels = [dict(j, inventory_id=j.get("inventory_id") or f"Jewel{i}")
               for i, j in enumerate(data.get("advisor_jewels") or [], 1) if isinstance(j, dict)]

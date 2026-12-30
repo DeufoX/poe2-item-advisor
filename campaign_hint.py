@@ -1,0 +1,143 @@
+"""Aviso pequeno perto do minimapa com os bônus permanentes do mapa (campaign.py). Só aparece com o jogo na frente."""
+import ctypes
+import ctypes.wintypes
+import tkinter as tk
+
+import campaign
+import theme
+from theme import BG, BRONZE, CARD, FG, GOLD, MUTED
+
+MAP_K = 0.31            # o minimapa ocupa mais ou menos esta parte da altura da tela, no canto de cima à direita
+WRAP = 330
+
+
+def game_rect():
+    """(esquerda, topo, direita, baixo) da janela do jogo, se ela estiver na frente."""
+    u = ctypes.windll.user32
+    u.GetForegroundWindow.restype = ctypes.c_void_p
+    hwnd = ctypes.c_void_p(u.GetForegroundWindow())
+    buf = ctypes.create_unicode_buffer(256)
+    u.GetWindowTextW(hwnd, buf, 256)
+    if not buf.value.startswith("Path of Exile"):
+        return None
+    r, p = ctypes.wintypes.RECT(), ctypes.wintypes.POINT(0, 0)
+    if not u.GetClientRect(hwnd, ctypes.byref(r)) or not u.ClientToScreen(hwnd, ctypes.byref(p)):
+        return None
+    return p.x, p.y, p.x + r.right, p.y + r.bottom
+
+
+class CampaignHint:
+    def __init__(self, app):
+        self.app = app
+        self.track = campaign.Tracker(app.cfg)
+        self.win = None
+        self.key = None                      # o que está desenhado
+        self.closed = None                   # visita em que você fechou o aviso
+        self.log = None
+        app.root.after(2500, self._tick)
+
+    def on_log(self, log):
+        self.log = log
+        self.track.feed(log, self.app.guide_cb.get())
+
+    def _tick(self):
+        try:
+            self.refresh(game_rect())
+        except Exception as e:                       # o aviso nunca derruba o programa
+            print(f"[campanha] {type(e).__name__}: {e}")
+        self.app.root.after(700, self._tick)
+
+    def refresh(self, rect):
+        """Mostra, redesenha ou esconde conforme o mapa, a build e o jogo estar na frente."""
+        cur = self.log.current() if self.log else None
+        if rect is None or cur is None or not self.app.cfg.get("campaign_hint", True):
+            return self.hide()
+        guide = self.app.guide_cb.get()
+        stages = self.app.guides.get(guide, [])
+        quests = next((s.quests for s in stages if s.quests), None)
+        asc = next((s.ascendancy for s in stages if s.ascendancy), "")
+        prof = self.app.profile
+        title, hints = self.track.hints(cur.code, guide, quests, asc, prof.defence if prof else "")
+        if not hints or self.closed == cur.start:
+            return self.hide()
+        key = (title, tuple(hints), rect)
+        if self.win is None or key != self.key:
+            self.key = key
+            self._draw(title, hints, rect, cur)
+
+    def hide(self):
+        if self.win is not None:
+            self.win.destroy()
+            self.win = None
+
+    def _close(self, start):
+        self.closed = start
+        self.hide()
+
+    def _done(self, rid):
+        self.track.mark(self.app.guide_cb.get(), rid)
+        self.key = None
+        self.hide()                                  # o próximo _tick redesenha com o que sobrou
+
+    def _draw(self, title, hints, rect, cur):
+        self.hide()
+        w = self.win = tk.Toplevel(self.app.root)
+        w.withdraw()
+        w.overrideredirect(True)
+        w.attributes("-topmost", True)
+        w.attributes("-alpha", 0.92)
+        w.configure(bg=theme.BRONZE_HI)
+        body = tk.Frame(w, bg=BG, padx=8, pady=6)
+        body.pack(padx=1, pady=1)
+        head = tk.Frame(body, bg=BG, cursor="fleur")
+        head.pack(fill="x")
+        lbl = tk.Label(head, text=title, bg=BG, fg=GOLD, font=("Segoe UI", 9, "bold"), cursor="fleur")
+        lbl.pack(side="left")
+        x = tk.Label(head, text="✕", bg=BG, fg=MUTED, font=("Segoe UI", 9), cursor="hand2", padx=4)
+        x.pack(side="right")
+        x.bind("<Button-1>", lambda e: self._close(cur.start))
+        for wd in (head, lbl):
+            wd.bind("<ButtonPress-1>", self._drag_start)
+            wd.bind("<B1-Motion>", self._drag_move)
+            wd.bind("<ButtonRelease-1>", lambda e: self._drag_end(rect))
+        for h in hints:
+            box = tk.Frame(body, bg=CARD, padx=7, pady=4, highlightthickness=1,
+                           highlightbackground=GOLD if h.must else BRONZE)
+            box.pack(fill="x", pady=(4, 0))
+            ok = tk.Label(box, text="✔ Peguei", bg=CARD, fg=theme.GOOD, font=("Segoe UI", 8, "bold"), cursor="hand2")
+            ok.pack(side="right", anchor="n", padx=(8, 0))
+            ok.bind("<Button-1>", lambda e, rid=h.id: self._done(rid))
+            tk.Label(box, text=("★ " if h.must else "") + h.gain, bg=CARD, fg=theme.GOOD, justify="left",
+                     font=("Segoe UI", 10, "bold"), wraplength=WRAP - 70).pack(anchor="w")
+            tk.Label(box, text=h.text, bg=CARD, fg=FG, justify="left", font=("Segoe UI", 9),
+                     wraplength=WRAP - 70).pack(anchor="w")
+            if h.note:
+                tk.Label(box, text=f"Escolha: {h.note}", bg=CARD, fg=MUTED, justify="left", font=("Segoe UI", 8),
+                         wraplength=WRAP - 70).pack(anchor="w")
+        w.update_idletasks()
+        left, top, right, bottom = rect
+        off = self.app.cfg.get("campaign_pos") or [int((bottom - top) * MAP_K), 10]    # da borda direita e do topo
+        px = min(max(left, right - off[0] - w.winfo_reqwidth()), right - 40)
+        py = min(max(top, top + off[1]), bottom - 40)
+        w.geometry(f"+{px}+{py}")
+        self._no_focus(w)
+        w.deiconify()
+
+    @staticmethod
+    def _no_focus(w):
+        """Clicar em "Peguei" não pode tirar o teclado do jogo (WS_EX_NOACTIVATE)."""
+        u = ctypes.windll.user32
+        hwnd = u.GetParent(w.winfo_id()) or w.winfo_id()
+        u.SetWindowLongW(hwnd, -20, u.GetWindowLongW(hwnd, -20) | 0x08000000)
+
+    def _drag_start(self, e):
+        self._drag = (e.x_root - self.win.winfo_x(), e.y_root - self.win.winfo_y())
+
+    def _drag_move(self, e):
+        if self.win is not None:
+            self.win.geometry(f"+{e.x_root - self._drag[0]}+{e.y_root - self._drag[1]}")
+
+    def _drag_end(self, rect):
+        if self.win is not None:
+            self.app.cfg["campaign_pos"] = [rect[2] - self.win.winfo_x() - self.win.winfo_width(),
+                                            self.win.winfo_y() - rect[1]]

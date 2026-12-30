@@ -20,6 +20,7 @@ from pathlib import Path
 from tkinter import ttk, messagebox
 
 import build_loader
+import campaign_hint
 import gear as gearmod
 import pob_reader
 import pob_auto
@@ -456,6 +457,7 @@ class App:
         self.items_seen = 0
         self.pricer = Pricer(self.cfg["league"], self.cfg["user_agent"], self.cfg.get("trade_status", "securable"))
         self.overlay = Overlay(self)
+        self.campaign = campaign_hint.CampaignHint(self)
         self.gear = gearmod.Gear(HERE / "meu_equipamento.json")
         import craft
 
@@ -552,6 +554,10 @@ class App:
         self.follow_var = tk.BooleanVar(value=self.cfg.get("follow_game", True))
         check(g, "Seguir o jogo (etapa, ato e nível pelo log)", self.follow_var,
               lambda: self.cfg.__setitem__("follow_game", self.follow_var.get()))
+        g = top.group()
+        self.campaign_var = tk.BooleanVar(value=self.cfg.get("campaign_hint", True))
+        check(g, "Avisar bônus da campanha no mapa", self.campaign_var,
+              lambda: self.cfg.__setitem__("campaign_hint", self.campaign_var.get()))
         g = top.group()
         tk.Label(g, text="Liga:", bg=BG, fg=FG).pack(side="left")
         self.league_var = tk.StringVar(value=self.cfg["league"])
@@ -1598,6 +1604,7 @@ class App:
     # ------------------------------------------------------------------ seguir o jogo (log)
     def on_game_log(self, log):
         """O log do jogo mudou: atualiza nível, ato (penalidade de resistência) e etapa do guia."""
+        self.campaign.on_log(log)
         if not self.cfg.get("follow_game", True):
             return
         if log.level and hasattr(self, "level_var"):
