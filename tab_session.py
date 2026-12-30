@@ -40,7 +40,7 @@ class SessionTab:
 
         box = tk.Frame(parent, bg=CARD, padx=12, pady=8, highlightthickness=1, highlightbackground=theme.BRONZE)
         box.pack(fill="x", pady=(2, 6))
-        self.head = tk.Label(box, text="", bg=CARD, fg=GOLD, font=("Georgia", 12, "bold"), justify="left")
+        self.head = tk.Label(box, text="", bg=CARD, fg=GOLD, font=theme.title_font(12), justify="left")
         layout.autowrap(self.head).pack(fill="x")
         self.sub = tk.Label(box, text="", bg=CARD, fg=FG, justify="left")
         layout.autowrap(self.sub).pack(fill="x", pady=(2, 6))
@@ -50,23 +50,23 @@ class SessionTab:
         g = bal.group()
         tk.Label(g, text="Saldo no começo (ex):", bg=CARD, fg=FG).pack(side="left")
         self.b0 = tk.StringVar(value=str(cfg.get("session_bal0", "")))
-        tk.Entry(g, textvariable=self.b0, width=9, bg=BG, fg=FG, relief="flat").pack(side="left", padx=4)
+        ttk.Entry(g, textvariable=self.b0, width=9).pack(side="left", padx=4)
         g = bal.group()
         tk.Label(g, text="Saldo agora (ex):", bg=CARD, fg=FG).pack(side="left")
         self.b1 = tk.StringVar(value=str(cfg.get("session_bal1", "")))
-        tk.Entry(g, textvariable=self.b1, width=9, bg=BG, fg=FG, relief="flat").pack(side="left", padx=4)
+        ttk.Entry(g, textvariable=self.b1, width=9).pack(side="left", padx=4)
         g = bal.group()
         self.gain_lbl = tk.Label(g, text="", bg=CARD, fg=theme.GOOD, font=("Segoe UI", 10, "bold"))
         self.gain_lbl.pack(side="left")
         for v in (self.b0, self.b1):
             v.trace_add("write", lambda *a: self.render())
         hint = layout.autowrap(tk.Label(box, bg=CARD, fg=MUTED, text=(
-            "Saldo = tudo o que você tem convertido em Exalted (aba Economia ajuda a converter). O ganho dos "
+            "Saldo = tudo o que você tem convertido em Exalted (a tela Economia ajuda a converter). O ganho dos "
             "mapas abaixo é a soma dos itens que você avaliou com o botão do mouse enquanto estava neles.")))
         hint.pack(fill="x", pady=(6, 0))
         layout.hide_when_short(parent, hint, None)
 
-        tk.Label(parent, text="Por tipo de mapa / área", bg=BG, fg=GOLD, font=("Georgia", 10, "bold")).pack(anchor="w")
+        tk.Label(parent, text="Por tipo de mapa / área", bg=BG, fg=GOLD, font=theme.title_font(10)).pack(anchor="w")
         fr, self.agg = theme.table(parent, [("name", "Mapa / área", 240, "w"), ("n", "Vezes", 60, "e"),
                                             ("avg", "Tempo médio", 100, "e"), ("val", "Valor médio (ex)", 120, "e"),
                                             ("rate", "Ex por hora", 100, "e"), ("deaths", "Mortes", 70, "e"),
@@ -74,7 +74,7 @@ class SessionTab:
         fr.pack(fill="x", pady=(2, 6))
         layout.fit_rows(parent, self.agg, 0.2, 2, 6)
         tk.Label(parent, text="Cada mapa / área desta sessão", bg=BG, fg=GOLD,
-                 font=("Georgia", 10, "bold")).pack(anchor="w")
+                 font=theme.title_font(10)).pack(anchor="w")
         fr, self.tv = theme.table(parent, [("when", "Início", 70, "w"), ("name", "Mapa / área", 220, "w"),
                                            ("lvl", "Nível", 60, "e"), ("kind", "Tipo", 90, "w"),
                                            ("time", "Tempo dentro", 100, "e"), ("deaths", "Mortes", 70, "e"),

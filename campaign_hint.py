@@ -5,7 +5,9 @@ import time
 import tkinter as tk
 
 import campaign
+import layout
 import theme
+import ui
 from theme import BG, BRONZE, CARD, FG, GOLD, MUTED
 
 MAP_K = 0.28            # largura do minimapa (canto de cima à direita), em relação à altura da tela
@@ -102,12 +104,12 @@ class CampaignHint:
         w.overrideredirect(True)
         w.attributes("-topmost", True)
         w.attributes("-alpha", 0.92)
-        w.configure(bg=theme.BRONZE_HI)
-        body = tk.Frame(w, bg=BG, padx=8, pady=6)
-        body.pack(padx=1, pady=1)
+        frame = ui.ornate(w, layout.scale(self.app.root), 13)
+        body = tk.Frame(frame, bg=BG, padx=4)
+        body.pack()
         head = tk.Frame(body, bg=BG, cursor="fleur")
         head.pack(fill="x")
-        lbl = tk.Label(head, text=title, bg=BG, fg=GOLD, font=("Segoe UI", 9, "bold"), cursor="fleur")
+        lbl = tk.Label(head, text=title, bg=BG, fg=GOLD, font=theme.title_font(10), cursor="fleur")
         lbl.pack(side="left")
         x = tk.Label(head, text="✕", bg=BG, fg=MUTED, font=("Segoe UI", 9), cursor="hand2", padx=4)
         x.pack(side="right")
@@ -131,6 +133,7 @@ class CampaignHint:
                 tk.Label(box, text=f"Escolha: {h.note}", bg=CARD, fg=MUTED, justify="left", font=("Segoe UI", 8),
                          wraplength=WRAP - 70).pack(anchor="w")
         w.update_idletasks()
+        frame.draw()
         left, top, right, bottom = rect
         off = self.app.cfg.get("campaign_pos") or [int((bottom - top) * MAP_K), 10]    # da borda direita e do topo
         px = min(max(left, right - off[0] - w.winfo_reqwidth()), right - 40)

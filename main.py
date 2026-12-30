@@ -25,6 +25,7 @@ import gear as gearmod
 import pob_reader
 import pob_auto
 import client_log
+import buy
 import craft_coach
 import craft_proc
 import weapon_dps
@@ -32,12 +33,16 @@ import weapon_roles
 import jewels
 import pob_calc
 import rewards
+import shell
 import swap
+import ui
 import updater
 import vendor_regex
 import encounters
 import evaluator
 import guide_fetch
+import item_icons
+import item_page
 import item_parser
 import layout
 from build_loader import BuildProfile, SLOT_PT
@@ -263,13 +268,9 @@ class Overlay:
             w.attributes("-alpha", 0.96)
         except tk.TclError:
             pass
-        w.configure(bg=theme.BRONZE_HI)
-        mid = tk.Frame(w, bg=BG)
-        mid.pack(padx=1, pady=1)
-        inner = tk.Frame(mid, bg=BRONZE)
-        inner.pack(padx=2, pady=2)
-        body = tk.Frame(inner, bg=BG, padx=12, pady=10)
-        body.pack(padx=1, pady=1)
+        self.ornate = ui.ornate(w, layout.scale(self.app.root))
+        body = tk.Frame(self.ornate, bg=BG, padx=6, pady=2)
+        body.pack()
         return body
 
     def _title(self, body, title):
@@ -330,7 +331,7 @@ class Overlay:
                                   font=("Segoe UI", 10, "bold"), wraplength=440, justify="left")
         self.price_lbl.pack(anchor="w", pady=(6, 4))
 
-        if coach_on:                       # avaliador de craft no lugar dos motivos (que seguem na aba Como usar)
+        if coach_on:                       # avaliador de craft no lugar dos motivos (que seguem na tela Item)
             adv = self.app.coach(ev)
             col = {"good": theme.GOOD, "mid": GOLD, "bad": theme.BAD, "info": MUTED}
             box = tk.Frame(body, bg=CARD, padx=8, pady=6, highlightthickness=1,
@@ -405,6 +406,7 @@ class Overlay:
         """Põe a janelinha perto do mouse (ou onde ela foi fixada) e marca a hora de sumir."""
         root, w = self.app.root, self.win
         w.update_idletasks()
+        self.ornate.draw()
         sw, sh = w.winfo_screenwidth(), w.winfo_screenheight()
         ww, wh = w.winfo_width(), w.winfo_height()
         pinned = self.app.cfg.get("overlay_pinned") and self.app.cfg.get("overlay_pos")
@@ -442,6 +444,7 @@ class Overlay:
 class App:
     def __init__(self):
         self.cfg = load_config()
+        ui.load_fonts()
         self.root = tk.Tk()
         self.root.title("PoE2 Item Advisor")
         self.root.configure(bg=BG)
@@ -527,86 +530,37 @@ class App:
 
     def _build_ui(self):
         theme.apply(self.root)
+        self.icons = item_icons.Icons(self._icon_arrived)
+        self.gear_scores = {}                      # id do item equipado -> nota (refresh_gear)
+        self.scan_results, self.scan_rows, self.scan_what = [], {}, ""
+        sh = self.shell = shell.Shell(self.root)
+        self.status = sh.status
+        self.upd_btn = sh.update                   # texto clicável no pé do menu
+        self.upd_btn.command = self.check_update
+        self.upd_btn.configure(text=f"Versão {updater.VERSION} · atualizar")
 
-        top = tk.Frame(self.root, bg=BG, padx=10, pady=8)
-        top.pack(fill="x")
-        top = layout.Flow(top, bg=BG, vgap=6)      # quebra de linha sozinho em janela estreita
-        top.pack(fill="x")
-
-        def check(g, text, var, cmd):
-            tk.Checkbutton(g, text=text, variable=var, bg=BG, fg=FG, selectcolor=CARD, activebackground=BG,
-                           command=cmd).pack(side="left", padx=(0, 4))
-        g = top.group()
-        tk.Label(g, text="Build:", bg=BG, fg=FG).pack(side="left")
-        self.guide_cb = ttk.Combobox(g, state="readonly", width=44)
-        self.guide_cb.pack(side="left", padx=(4, 0))
+        # --- cabeçalho: build e etapa
+        self.guide_cb = ttk.Combobox(sh.cv, state="readonly", width=20)
         self.guide_cb.bind("<<ComboboxSelected>>", lambda e: self._on_guide())
-        g = top.group()
-        tk.Label(g, text="Etapa:", bg=BG, fg=FG).pack(side="left")
-        self.stage_cb = ttk.Combobox(g, state="readonly", width=28)
-        self.stage_cb.pack(side="left", padx=(4, 0))
+        self.stage_cb = ttk.Combobox(sh.cv, state="readonly", width=20)
         self.stage_cb.bind("<<ComboboxSelected>>", lambda e: self._on_stage())
-        g = top.group()
-        ttk.Button(g, text="Recarregar", command=self.reload_builds).pack(side="left")
-        ttk.Button(g, text="Pasta…", command=self.choose_build_folder).pack(side="left", padx=(6, 0))
-        ttk.Button(g, text="Link da build…", command=self.ask_build_link).pack(side="left", padx=(6, 0))
-        g = top.group()
-        self.follow_var = tk.BooleanVar(value=self.cfg.get("follow_game", True))
-        check(g, "Seguir o jogo (etapa, ato e nível pelo log)", self.follow_var,
-              lambda: self.cfg.__setitem__("follow_game", self.follow_var.get()))
-        g = top.group()
-        self.campaign_var = tk.BooleanVar(value=self.cfg.get("campaign_hint", True))
-        check(g, "Avisar bônus da campanha no mapa", self.campaign_var,
-              lambda: self.cfg.__setitem__("campaign_hint", self.campaign_var.get()))
-        g = top.group()
-        tk.Label(g, text="Liga:", bg=BG, fg=FG).pack(side="left")
-        self.league_var = tk.StringVar(value=self.cfg["league"])
-        e = ttk.Entry(g, textvariable=self.league_var, width=26)
-        e.pack(side="left", padx=(4, 0))
-        e.bind("<FocusOut>", lambda ev: self._on_league())
-        e.bind("<Return>", lambda ev: self._on_league())
-        g = top.group()
-        tk.Label(g, text="Vender no trade a partir de (ex):", bg=BG, fg=FG).pack(side="left")
-        self.thr_var = tk.StringVar(value=str(self.cfg["sell_threshold_exalted"]))
-        t = ttk.Entry(g, textvariable=self.thr_var, width=6)
-        t.pack(side="left", padx=(4, 0))
-        t.bind("<FocusOut>", lambda ev: self._on_threshold())
-        g = top.group()
-        tk.Label(g, text="Botão do mouse (com ele em cima do item):", bg=BG, fg=FG).pack(side="left")
-        self.mouse_cb = ttk.Combobox(g, state="readonly", width=24, values=[n for n, _ in MOUSE_CHOICES])
-        cur = next((n for n, v in MOUSE_CHOICES if v == self.cfg.get("mouse_button", "x2")), MOUSE_CHOICES[0][0])
-        self.mouse_cb.set(cur)
-        self.mouse_cb.pack(side="left", padx=(4, 0))
-        self.mouse_cb.bind("<<ComboboxSelected>>", lambda e: self._on_mouse_choice())
-        g = top.group()
-        tk.Label(g, text="Defesa:", bg=BG, fg=FG).pack(side="left")
-        self.def_vars = {}
-        for d in build_loader.DEF_TYPES:
-            v = tk.BooleanVar(value=False)
-            self.def_vars[d] = v
-            check(g, build_loader.DEF_PT[d], v, self._on_defence)
+        sh.add_head(self.guide_cb)
+        sh.add_head(self.stage_cb)
 
-        nb = ttk.Notebook(self.root)
-        nb.pack(fill="both", expand=True, padx=10, pady=(0, 6))
-        layout.fit_tabs(nb)
-
-        # --- aba último item
-        tab1 = tk.Frame(nb, bg=BG)
-        nb.add(tab1, text="Como usar")
-        self.last_txt = tk.Text(tab1, bg=CARD, fg=FG, relief="flat", wrap="word", font=("Segoe UI", 10),
-                                padx=10, pady=8)
-        self.last_txt.pack(fill="both", expand=True)
-        for k, c in REASON_COLOR.items():
-            self.last_txt.tag_configure(k, foreground=c)
-        self.last_txt.tag_configure("h", foreground=GOLD, font=("Segoe UI", 12, "bold"))
-        self.last_txt.tag_configure("v", foreground=GOLD, font=("Segoe UI", 10, "bold"))
+        # --- Item: o último lido
         mb = next((n for n, v in MOUSE_CHOICES if v and v == self.cfg.get("mouse_button")), None)
         hk = (f"o botão {mb.split(' (')[0].lower()} do mouse, ou " if mb else "") + self.cfg["hotkey"].upper()
-        self._show_intro(hk)
+        self.page_item, tab1 = sh.add("item", "Item")
+        self.item_page = item_page.ItemPage(
+            self, tab1, f"Passe o mouse em cima dele e aperte {hk}.\nAqui aparece se serve para a sua build, "
+                        "quanto vale e o que fazer com ele.")
 
-        # --- aba lista de compras
-        tab2 = tk.Frame(nb, bg=BG)
-        nb.add(tab2, text="Compras")
+        # --- Comprar: o boneco com a busca no mercado, e a lista do guia
+        self.page_buy, left, right = sh.add("buy", "Procurar no mercado", two=True)
+        self.buy = buy.BuyPage(self, left, right, {"currencies": CURRENCY_CHOICES, "sorts": SCAN_SORTS})
+        for k, c in REASON_COLOR.items():
+            self.scan_detail.tag_configure(k, foreground=c)
+        _, tab2 = sh.add("buy", "Lista do guia")
         bar = layout.Flow(tab2, bg=BG)
         bar.pack(fill="x", pady=4)
         g = bar.group()
@@ -624,195 +578,20 @@ class App:
         self.tree.pack(fill="both", expand=True)
         self.tree.bind("<Double-1>", self._open_row)
 
-        # --- aba scan do mercado
-        tab4 = tk.Frame(nb, bg=BG)
-        nb.add(tab4, text="Scan")
-        r1 = layout.Flow(tab4, bg=BG)
-        r1.pack(fill="x", pady=(6, 2))
-        g = r1.group()
-        tk.Label(g, text="Slot:", bg=BG, fg=FG).pack(side="left")
-        self.scan_slot_cb = ttk.Combobox(g, state="readonly", width=22)
-        self.scan_slot_cb.pack(side="left", padx=(4, 0))
-        g = r1.group()
-        tk.Label(g, text="Pagar com:", bg=BG, fg=FG).pack(side="left")
-        self.cur_cb = ttk.Combobox(g, state="readonly", width=30, values=[n for n, _ in CURRENCY_CHOICES])
-        self.cur_cb.set(next((n for n, v in CURRENCY_CHOICES if v == self.cfg.get("scan_currency")),
-                             CURRENCY_CHOICES[0][0]))
-        self.cur_cb.pack(side="left", padx=(4, 0))
-        g = r1.group()
-        tk.Label(g, text="Orçamento por item:", bg=BG, fg=FG).pack(side="left")
-        self.budget_var = tk.StringVar(value=str(self.cfg.get("scan_budget_exalted", 10)))
-        ttk.Entry(g, textvariable=self.budget_var, width=7).pack(side="left", padx=(4, 0))
-        # nível exigido pelo item: o mínimo corta bases de nível baixo (pouca armadura/evasão);
-        # o máximo é o seu nível (segue o jogo pelo log)
-        g = r1.group()
-        tk.Label(g, text="Nível do item:", bg=BG, fg=FG).pack(side="left")
-        self.minlevel_var = tk.StringVar(value=str(self.cfg.get("scan_min_level", "")))
-        ttk.Entry(g, textvariable=self.minlevel_var, width=4).pack(side="left", padx=(4, 2))
-        tk.Label(g, text="a", bg=BG, fg=FG).pack(side="left")
-        self.level_var = tk.StringVar(value=str(self.cfg.get("char_level", "")))
-        ttk.Entry(g, textvariable=self.level_var, width=4).pack(side="left", padx=(2, 0))
-        g = r1.group()
-        tk.Label(g, text="Anúncios por slot:", bg=BG, fg=FG).pack(side="left")
-        self.depth_cb = ttk.Combobox(g, state="readonly", width=5, values=["20", "40", "60", "100"])
-        self.depth_cb.set(str(self.cfg.get("scan_depth", 20)))
-        self.depth_cb.pack(side="left", padx=(4, 0))
-        g = r1.group()
-        self.scan_btn = ttk.Button(g, text="🔎 Escanear mercado", command=self.run_scan, style="Accent.TButton")
-        self.scan_btn.pack(side="left")
-        self.stop_btn = ttk.Button(g, text="⏹ Parar busca", command=self.stop_scan, state="disabled")
-        self.stop_btn.pack(side="left", padx=(6, 0))
-        r3 = layout.Flow(tab4, bg=BG)              # opções da busca
-        r3.pack(fill="x", pady=(0, 2))
-        self.use_gear_var = tk.BooleanVar(value=bool(self.cfg.get("scan_use_gear", True)))
-        g = r3.group()
-        tk.Checkbutton(g, text="Considerar meu equipamento", variable=self.use_gear_var, bg=BG, fg=FG,
-                       selectcolor=CARD, activebackground=BG, activeforeground=FG).pack(side="left")
-        self.pob_before_scan_var = tk.BooleanVar(value=bool(self.cfg.get("scan_update_pob", True)))
-        g = r3.group()
-        tk.Checkbutton(g, text="Atualizar pelo PoB antes", variable=self.pob_before_scan_var, bg=BG, fg=FG,
-                       selectcolor=CARD, activebackground=BG, activeforeground=FG).pack(side="left")
-        self.in_person_var = tk.BooleanVar(value=bool(self.cfg.get("scan_in_person", False)))
-        g = r3.group()
-        tk.Checkbutton(g, text="Incluir venda por mensagem (não instantânea)", variable=self.in_person_var,
-                       bg=BG, fg=FG, selectcolor=CARD, activebackground=BG,
-                       activeforeground=FG).pack(side="left")
-        self.keep_uniques_var = tk.BooleanVar(value=bool(self.cfg.get("scan_keep_uniques", True)))
-        g = r3.group()
-        tk.Checkbutton(g, text="Manter os únicos que uso (não busca troca para eles)",
-                       variable=self.keep_uniques_var, bg=BG, fg=FG, selectcolor=CARD, activebackground=BG,
-                       activeforeground=FG).pack(side="left")
 
-        # joias para os espaços que o personagem tem na árvore (e dentro de itens), contados pelo PoB
-        self.jewel_table = None                    # quanto cada mod de joia rende (para avaliar joia dropada)
-        self.jewel_sockets = None                  # None = ainda não sabemos (PoB sem build)
-        self.jewels_var = tk.BooleanVar(value=bool(self.cfg.get("scan_jewels", True)))
-        g = r3.group()
-        self.jewels_chk = tk.Checkbutton(g, text="Buscar joias", variable=self.jewels_var, bg=BG, fg=FG,
-                                         selectcolor=CARD, activebackground=BG, activeforeground=FG)
-        self.jewels_chk.pack(side="left")
-
-        r2 = layout.Flow(tab4, bg=BG)              # filtros da tabela (não precisa escanear de novo)
-        r2.pack(fill="x", pady=(2, 4))
-        g = r2.group()
-        tk.Label(g, text="Filtros →  Slot:", bg=BG, fg=FG).pack(side="left")
-        self.filter_slot_cb = ttk.Combobox(g, state="readonly", width=18, values=["Todos"])
-        self.filter_slot_cb.set("Todos")
-        self.filter_slot_cb.pack(side="left", padx=(4, 0))
-        self.filter_slot_cb.bind("<<ComboboxSelected>>", lambda e: self.render_scan())
-        g = r2.group()
-        tk.Label(g, text="Nota:", bg=BG, fg=FG).pack(side="left")
-        self.minscore_var = tk.StringVar(value=str(self.cfg.get("scan_min_score", 40)))
-        ms = ttk.Spinbox(g, from_=0, to=100, increment=5, textvariable=self.minscore_var, width=4,
-                         command=self.render_scan)
-        ms.pack(side="left", padx=(4, 2))
-        ms.bind("<KeyRelease>", lambda e: self.render_scan())
-        tk.Label(g, text="a", bg=BG, fg=FG).pack(side="left")
-        self.maxscore_var = tk.StringVar(value="100")
-        xs = ttk.Spinbox(g, from_=0, to=100, increment=5, textvariable=self.maxscore_var, width=4,
-                         command=self.render_scan)
-        xs.pack(side="left", padx=(2, 0))
-        xs.bind("<KeyRelease>", lambda e: self.render_scan())
-        g = r2.group()
-        tk.Label(g, text="Preço (ex):", bg=BG, fg=FG).pack(side="left")
-        self.minprice_var = tk.StringVar(value="")
-        np_ = ttk.Entry(g, textvariable=self.minprice_var, width=6)
-        np_.pack(side="left", padx=(4, 2))
-        np_.bind("<KeyRelease>", lambda e: self.render_scan())
-        tk.Label(g, text="a", bg=BG, fg=FG).pack(side="left")
-        self.maxprice_var = tk.StringVar(value="")
-        mp = ttk.Entry(g, textvariable=self.maxprice_var, width=6)
-        mp.pack(side="left", padx=(2, 0))
-        mp.bind("<KeyRelease>", lambda e: self.render_scan())
-        g = r2.group()
-        tk.Label(g, text="Mostrar por slot:", bg=BG, fg=FG).pack(side="left")
-        self.topn_cb = ttk.Combobox(g, state="readonly", width=6, values=["3", "5", "10", "Todos"])
-        self.topn_cb.set(str(self.cfg.get("scan_top", "5")))
-        self.topn_cb.pack(side="left", padx=(4, 0))
-        self.topn_cb.bind("<<ComboboxSelected>>", lambda e: self.render_scan())
-        g = r2.group()
-        tk.Label(g, text="Ordenar por:", bg=BG, fg=FG).pack(side="left")
-        self.sort_cb = ttk.Combobox(g, state="readonly", width=16, values=list(SCAN_SORTS))
-        self.sort_cb.set(self.cfg.get("scan_sort", "Custo-benefício"))
-        self.sort_cb.pack(side="left", padx=(4, 0))
-        self.sort_cb.bind("<<ComboboxSelected>>", lambda e: self.render_scan())
-        # filtro da tabela (não precisa escanear de novo): esconde o que deixa o personagem pior
-        self.only_better_var = tk.BooleanVar(value=bool(self.cfg.get("scan_only_better", False)))
-        g = r2.group()
-        tk.Checkbutton(g, text="Só o que melhora meu personagem", variable=self.only_better_var,
-                       command=self._on_only_better, bg=BG, fg=FG, selectcolor=CARD, activebackground=BG,
-                       activeforeground=FG).pack(side="left")
-        g = r2.group()
-        tk.Label(g, text="Prioridade:", bg=BG, fg=FG).pack(side="left")
-        pob_calc.FOCUS = self.cfg.get("scan_focus", "equilibrado")
-        if pob_calc.FOCUS not in pob_calc.FOCUS_NAMES:
-            pob_calc.FOCUS = "equilibrado"
-        self.focus_cb = ttk.Combobox(g, state="readonly", width=14, values=list(pob_calc.FOCUS_NAMES.values()))
-        self.focus_cb.set(pob_calc.FOCUS_NAMES[pob_calc.FOCUS])
-        self.focus_cb.pack(side="left", padx=(4, 6))
-        self.focus_cb.bind("<<ComboboxSelected>>", lambda e: self._on_focus())
-        g = r2.group()
-        tk.Label(g, text="(Sobrevivência: pesa mais o EHP do PoB, isto é vida, armadura, evasão e resistências, "
-                          "e menos o DPS)", bg=BG, fg=MUTED).pack(side="left", padx=0)
-        hint = layout.autowrap(tk.Label(
-            tab4, bg=BG, fg=MUTED,
-            text="Clique no cabeçalho de uma coluna para ordenar. Duplo clique abre o anúncio no site: "
-                 "compra instantânea = saquinho verde (Travel to Hideout); venda por mensagem = a mensagem "
-                 "para o vendedor já fica copiada, é só colar no chat do jogo (Enter, Ctrl+V, Enter)."))
-        hint.pack(fill="x")
-        scols = ("slot", "item", "nota", "dano", "preco", "ex", "cb", "req", "compra", "vendedor")
-        self.scan_tree = ttk.Treeview(tab4, columns=scols, show="headings", height=3)
-        for c, txt, wdt in (("slot", "Slot", 250), ("item", "Item", 230), ("nota", "Nota", 50),
-                            ("dano", "O que muda (PoB)", 260),
-                            ("preco", "Preço anunciado", 130), ("ex", "Em Exalted", 85),
-                            ("cb", "Nota por ex", 85), ("req", "Nível", 50), ("compra", "Compra", 95),
-                            ("vendedor", "Vendedor", 170)):
-            self.scan_tree.heading(c, text=txt, command=lambda col=c: self._sort_by_column(col))
-            self.scan_tree.column(c, width=wdt, anchor="w")
-        self.scan_tree.tag_configure("gone", foreground=MUTED)      # anúncio que já saiu do site
-        self.scan_tree.tag_configure("pick", foreground=GOLD)       # joia sugerida para um espaço
-        layout.fit_columns(self.scan_tree)
-        self.scan_tree.bind("<Double-1>", self._open_scan_row)
-        self.scan_tree.bind("<<TreeviewSelect>>", self._on_scan_select)
-        self.scan_detail = tk.Text(tab4, bg=CARD, fg=FG, relief="flat", wrap="word", height=8,
-                                   font=("Segoe UI", 9), padx=8, pady=6)
-        # o detalhe fica preso embaixo e a tabela usa toda a altura que sobra
-        self.scan_detail.pack(fill="x", side="bottom", pady=(4, 0))
-        self.scan_tree.pack(fill="both", expand=True)
-        layout.fit_rows(tab4, self.scan_detail, 0.24, 4, 10)
-        layout.hide_when_short(tab4, hint, self.scan_tree)
-        for k, c in REASON_COLOR.items():
-            self.scan_detail.tag_configure(k, foreground=c)
-        self.scan_rows = {}
-        self.scan_results = []
-        self.scan_sort_col = None
-
-        # --- aba meu equipamento
-        # --- abas de dinheiro: revenda, economia, filtro de loot, sessão
+        # --- Dinheiro: revenda, economia, sessão. Personagem: equipamento, gemas. Filtro: loot, regex
         import tab_economy
         import tab_filter
         import tab_flip
         import tab_session
-        t_flip = tk.Frame(nb, bg=BG)
-        nb.add(t_flip, text="Revenda")
+        _, t_flip = sh.add("coin", "Revenda")
         self.flip_tab = tab_flip.FlipTab(self, t_flip)
-        t_eco = tk.Frame(nb, bg=BG)
-        nb.add(t_eco, text="Economia")
+        _, t_eco = sh.add("coin", "Economia", on_show=lambda: self.eco_tab.on_show())
         self.eco_tab = tab_economy.EconomyTab(self, t_eco)
-        t_flt = tk.Frame(nb, bg=BG)
-        nb.add(t_flt, text="Filtro")
-        self.filter_tab = tab_filter.FilterTab(self, t_flt)
-        t_ses = tk.Frame(nb, bg=BG)
-        nb.add(t_ses, text="Sessão")
+        _, t_ses = sh.add("coin", "Sessão")
         self.session_tab = tab_session.SessionTab(self, t_ses)
 
-        def _tab_changed(_e):
-            if nb.select() == str(t_eco):
-                self.eco_tab.on_show()
-        nb.bind("<<NotebookTabChanged>>", _tab_changed)
-
-        tab5 = tk.Frame(nb, bg=BG)
-        nb.add(tab5, text="Equipamento")
+        _, tab5 = sh.add("man", "Equipamento")
         g1 = layout.Flow(tab5, bg=BG)
         g1.pack(fill="x", pady=(8, 4))
         g = g1.group()
@@ -825,10 +604,10 @@ class App:
             text="Ligue o registro, abra a tela do personagem no jogo, passe o mouse em cada item que você "
                  "está usando e clique o botão do mouse. Depois desligue. (Anéis: registre os dois.)"))
         hint5.pack(fill="x")
-        pobf = layout.Flow(tab5, bg=CARD, padx=8, pady=6)
+        pobf = layout.Flow(tab5, bg=BG)
         pobf.pack(fill="x", pady=(8, 2))
         g = pobf.group()
-        tk.Label(g, text="Ou pelo Path of Building (PoE2):", bg=CARD, fg=FG,
+        tk.Label(g, text="Ou pelo Path of Building (PoE2):", bg=BG, fg=FG,
                  font=("Segoe UI", 9, "bold")).pack(side="left")
         self.pob_cb = ttk.Combobox(g, state="readonly", width=46)
         self.pob_cb.pack(side="left", padx=6)
@@ -842,7 +621,7 @@ class App:
         g = pobf.group()
         ttk.Button(g, text="Como importar?", command=self.pob_help).pack(side="left")
         g = pobf.group()
-        tk.Label(g, text="Você está no:", bg=CARD, fg=FG).pack(side="left")
+        tk.Label(g, text="Você está no:", bg=BG, fg=FG).pack(side="left")
         self.act_choices = [("Cálculo do PoB", None)] + [(l, n) for l, n, _ in pob_reader.ACTS]
         self.act_cb = ttk.Combobox(g, state="readonly", width=20, values=[l for l, _ in self.act_choices])
         self.act_cb.pack(side="left", padx=4)
@@ -900,11 +679,16 @@ class App:
             self.gear_tree.column(c, width=wdt, anchor="w")
         layout.fit_columns(self.gear_tree)
         self.gear_tree.pack(fill="both", expand=True)
-        layout.hide_when_short(tab5, hint5, pobf)
+        layout.hide_when_short(tab5, hint5, pobf, 520)
 
-        # --- aba regex para vendedores
-        tab6 = tk.Frame(nb, bg=BG)
-        nb.add(tab6, text="Regex")
+        _, tab3 = sh.add("man", "Gemas do guia")
+        self.gems_txt = tk.Text(tab3, bg=CARD, fg=FG, relief="flat", wrap="word", font=("Segoe UI", 10),
+                                padx=10, pady=8)
+        self.gems_txt.pack(fill="both", expand=True)
+
+        _, t_flt = sh.add("fil", "Filtro de loot")
+        self.filter_tab = tab_filter.FilterTab(self, t_flt)
+        _, tab6 = sh.add("fil", "Regex de vendedor")
         v1 = layout.Flow(tab6, bg=BG)
         v1.pack(fill="x", pady=(8, 4))
         g = v1.group()
@@ -941,9 +725,15 @@ class App:
         self._rx_off = set(self.cfg.get("regex_off", []))
         self._rx_terms = []
 
-        # --- aba como instalar (tutorial)
-        tab7 = tk.Frame(nb, bg=BG)
-        nb.add(tab7, text="Como instalar")
+        # --- Ajuda
+        _, tab0 = sh.add("help", "Como usar")
+        self.help_txt = tk.Text(tab0, bg=BG, fg=FG, relief="flat", wrap="word", font=("Segoe UI", 10), padx=12, pady=8,
+                                highlightthickness=0, spacing1=2)
+        self.help_txt.pack(fill="both", expand=True)
+        self.help_txt.tag_configure("h", foreground=GOLD, font=theme.title_font(13), spacing1=8, spacing3=4)
+        self.help_txt.tag_configure("v", foreground=GOLD, font=("Segoe UI", 10, "bold"))
+        self._show_intro(hk)
+        _, tab7 = sh.add("help", "Como instalar")
         tt = tk.Text(tab7, bg=CARD, fg=FG, relief="flat", wrap="word", font=("Consolas", 10), padx=12, pady=10)
         sb = ttk.Scrollbar(tab7, orient="vertical", command=tt.yview)
         tt.configure(yscrollcommand=sb.set)
@@ -953,25 +743,91 @@ class App:
         tt.insert("1.0", tutorial.TEXT)
         tt.configure(state="disabled")
 
-        # --- aba gemas
-        tab3 = tk.Frame(nb, bg=BG)
-        nb.add(tab3, text="Gemas")
-        self.gems_txt = tk.Text(tab3, bg=CARD, fg=FG, relief="flat", wrap="word", font=("Segoe UI", 10),
-                                padx=10, pady=8)
-        self.gems_txt.pack(fill="both", expand=True)
-        nb.insert("end", tab7)                     # "Como instalar" por último
 
-        foot = tk.Frame(self.root, bg=BG)
-        self.upd_btn = tk.Button(foot, text=f"⬇ Atualizar programa (v{updater.VERSION})", command=self.check_update,
-                                 bg=CARD, fg=GOLD, activebackground=BG, activeforeground=GOLD, relief="flat", bd=0,
-                                 padx=8, pady=0, cursor="hand2", font=("Segoe UI", 9))
-        self.upd_btn.pack(side="right", padx=(6, 12), anchor="s")
-        self.status = tk.Label(foot, text="", bg=BG, fg=MUTED, anchor="w", justify="left", padx=10)
-        # preso embaixo e reservado antes das abas: se o conteúdo não couber, as abas encolhem, não o rodapé
-        foot.pack(fill="x", side="bottom", pady=(0, 6), before=nb)
-        self.status.pack(fill="x", side="left", expand=True)
-        # mensagem longa quebra linha em vez de sumir na borda da janela
-        self.status.bind("<Configure>", lambda e: self.status.configure(wraplength=max(200, e.width - 24)))
+        _, t_set = sh.add("set", "Ajustes")
+        self._build_settings(t_set)
+        sh.show("item")
+
+    def _build_settings(self, parent):
+        """Tela Ajustes: o que se mexe de vez em quando (antes ficava sempre aberto no topo)."""
+        area = layout.ScrollFrame(parent, bg=BG)
+        area.pack(fill="both", expand=True, padx=12)
+        body = area.body
+
+        def row():
+            fl = layout.Flow(body, bg=BG, vgap=7)
+            fl.pack(fill="x")
+            return fl
+
+        def field(g, text):
+            tk.Label(g, text=text, bg=BG, fg=FG).pack(side="left", padx=(0, 6))
+        theme.section(body, "Build", first=True)
+        fl = row()
+        ttk.Button(fl.group(), text="Pegar build por link…", command=self.ask_build_link).pack()
+        ttk.Button(fl.group(), text="Escolher pasta das builds…", command=self.choose_build_folder).pack()
+        ttk.Button(fl.group(), text="Recarregar arquivos", command=self.reload_builds).pack()
+
+        theme.section(body, "Defesa da build")
+        fl = row()
+        for d, v in self.def_vars.items():
+            theme.check(fl.group(), text=build_loader.DEF_PT[d], variable=v, command=self._on_defence).pack()
+        theme.label(fl.group(), "Só bases com o que você marcar são recomendadas.", muted=True).pack()
+
+        theme.section(body, "Durante o jogo")
+        fl = row()
+        self.follow_var = tk.BooleanVar(value=self.cfg.get("follow_game", True))
+        self.campaign_var = tk.BooleanVar(value=self.cfg.get("campaign_hint", True))
+        theme.check(fl.group(), text="Seguir o jogo (etapa, ato e nível mudam sozinhos)", variable=self.follow_var,
+                    command=self._on_follow).pack()
+        theme.check(fl.group(), text="Avisar bônus da campanha ao lado do minimapa", variable=self.campaign_var,
+                    command=lambda: self.cfg.__setitem__("campaign_hint", self.campaign_var.get())).pack()
+        fl = row()
+        g = fl.group()
+        field(g, "Botão do mouse que lê o item")
+        self.mouse_cb = ttk.Combobox(g, state="readonly", width=24, values=[n for n, _ in MOUSE_CHOICES])
+        self.mouse_cb.set(next((n for n, v in MOUSE_CHOICES if v == self.cfg.get("mouse_button", "x2")),
+                               MOUSE_CHOICES[0][0]))
+        self.mouse_cb.pack(side="left")
+        self.mouse_cb.bind("<<ComboboxSelected>>", lambda e: self._on_mouse_choice())
+
+        theme.section(body, "Mercado")
+        fl = row()
+        g = fl.group()
+        field(g, "Liga")
+        self.league_var = tk.StringVar(value=self.cfg["league"])
+        e = ttk.Entry(g, textvariable=self.league_var, width=28)
+        e.pack(side="left")
+        e.bind("<FocusOut>", lambda ev: self._on_league())
+        e.bind("<Return>", lambda ev: self._on_league())
+        g = fl.group()
+        field(g, "Vender no trade a partir de (ex)")
+        self.thr_var = tk.StringVar(value=str(self.cfg["sell_threshold_exalted"]))
+        t = ttk.Entry(g, textvariable=self.thr_var, width=6)
+        t.pack(side="left")
+        t.bind("<FocusOut>", lambda ev: self._on_threshold())
+        self._on_follow()
+
+    def _on_follow(self):
+        self.cfg["follow_game"] = self.follow_var.get()
+        self.shell.cv.itemconfigure(self.shell.follow, text="Seguindo o jogo" if self.follow_var.get() else "")
+
+    _icon_job = False
+
+    def _icon_arrived(self):
+        """Chegou imagem de item (outra thread): redesenha uma vez só, mesmo que cheguem várias juntas."""
+        if not self._icon_job:
+            self._icon_job = True
+            self.q.put(("call", self._icons_draw))
+
+    def _icons_draw(self):
+        self._icon_job = False
+        self.buy.doll.later()
+        self.scan_tree.later()
+        self.item_page._picture()
+
+    def scan_choices(self):
+        """[(peça do guia, nome dela na busca)] das posições que dá para procurar."""
+        return [(bi, _scan_choice(bi)) for bi in self.gear.scan_items(self.profile.stage.items)]
 
     def set_status(self, text):
         # aviso (⚠) em vermelho, sucesso (✔) em verde: dá para ver de longe se algo deu errado
@@ -979,27 +835,22 @@ class App:
         self.status.configure(text=text, fg=fg)
 
     TAB_SUMMARY = [
-        ("Como usar", "estas instruções; depois que você pega um item, mostra aqui a avaliação completa dele (serve pra build?, preço, "
-                        "potencial de craft e o porquê)."),
-        ("Compras", "o que comprar para a etapa atual da build, slot por slot, com busca no trade."),
-        ("Scan", "procura no mercado itens baratos que melhoram o seu equipamento atual "
-                 "(filtros de slot, nota e preço; mostra quanto de DPS a arma aumenta)."),
-        ("Revenda", "mostra o que comprar na Casa de Câmbio e revender com lucro, e únicos abaixo do preço normal."),
-        ("Economia", "quanto vale cada moeda, runa, essência etc. em Exalted/Chaos e o que fazer com ela "
-                     "(vender sozinha, juntar em lote ou largar)."),
-        ("Filtro", "gera o filtro de loot \"PoE2 Advisor\" (geral) e um da sua classe, que esconde equipamento fraco; "
-                   "destaca o que vale dinheiro, bases de craft e itens da build, e nunca esconde currency."),
-        ("Sessão", "lê o log do jogo: tempo por mapa, mortes, tempo parado e ganho por hora."),
-        ("Equipamento", "o que você está usando agora: puxa do Path of Building (botão \"Atualizar\") "
-                           "ou registra passando o mouse em cada item; mostra resistências e DPS. Em \"Spirit que falta\" "
-                           "a nota e o Scan passam a procurar peitoral/amuleto com Spirit."),
-        ("Regex", "texto pronto para colar na busca dos vendedores NPC e achar itens bons para a build."),
-        ("Gemas", "as gemas e suportes que o guia usa em cada etapa."),
-        ("Como instalar", "o tutorial completo: instalar o PoB, onde salvar a build e cada opção do programa."),
+        ("Item", "o último item que você leu: se serve para a build, preço, potencial de craft e o porquê."),
+        ("Comprar", "clique numa peça do boneco e procure no mercado itens baratos que melhoram o que você usa. "
+                    "\"Lista do guia\" mostra o que a build pede em cada peça."),
+        ("Dinheiro", "Revenda (o que comprar barato e vender com lucro), Economia (quanto vale cada moeda, runa e "
+                     "essência) e Sessão (tempo por mapa, mortes e ganho por hora)."),
+        ("Personagem", "Equipamento (puxa do Path of Building no botão \"Atualizar\", ou registra passando o mouse em "
+                       "cada item; mostra resistências e DPS) e Gemas do guia. Em \"Spirit que falta\" a nota e a busca "
+                       "passam a procurar peitoral/amuleto com Spirit."),
+        ("Filtro", "Filtro de loot (gera o \"PoE2 Advisor\" geral e um da sua classe) e Regex (texto pronto para colar na "
+                   "busca dos vendedores)."),
+        ("Ajuda", "esta página e o passo a passo para instalar o PoB e salvar a build."),
+        ("Ajustes", "build por link, defesa, botão do mouse, liga e avisos do jogo."),
     ]
 
     def _show_intro(self, hk):
-        t = self.last_txt
+        t = self.help_txt
         t.configure(state="normal")
         t.delete("1.0", "end")
         t.insert("end", "Como usar\n", "h")
@@ -1011,21 +862,15 @@ class App:
                         "    Arraste pelo título, \"📌 Fixar aqui\" guarda o lugar, "
                         + self.cfg.get("overlay_toggle_key", "ctrl+alt+h").upper()
                         + " esconde/mostra.\n\n"
-                        "Escolha acima a build e a etapa (Act 1…Endgame). Com \"Seguir o jogo\" marcado, "
+                        "Escolha a build e a etapa no canto de cima. Com \"Seguir o jogo\" marcado (Ajustes), "
                         "o nível, o ato e a etapa da campanha mudam sozinhos.\n"
                         "Em \"Defesa\" marque Armadura, Evasão e/ou Escudo de energia: só bases com o que você "
                         "marcou são recomendadas (marcando dois vêm as só de um, as só do outro e as mistas).\n\n")
-        t.insert("end", "O que tem em cada aba\n", "h")
+        t.insert("end", "O que tem em cada tela\n", "h")
         for name, desc in self.TAB_SUMMARY:
             t.insert("end", f"•  {name}: ", "v")
             t.insert("end", desc + "\n")
         t.configure(state="disabled")
-
-    def _set_last(self, text, tag=None):
-        self.last_txt.configure(state="normal")
-        self.last_txt.delete("1.0", "end")
-        self.last_txt.insert("end", text, tag)
-        self.last_txt.configure(state="disabled")
 
     # ------------------------------------------------------------------ builds
     def choose_build_folder(self):
@@ -1073,7 +918,7 @@ class App:
         if camp is None:
             camp = guide_fetch.has_campaign(self.cfg["build_folder"]) is False
         skip = tk.BooleanVar(value=camp)
-        tk.Checkbutton(win, text="Só o endgame (sem as etapas de campanha)", variable=skip, bg=BG, fg=FG,
+        theme.check(win, text="Só o endgame (sem as etapas de campanha)", variable=skip, bg=BG, fg=FG,
                        selectcolor=CARD, activebackground=BG).pack(anchor="w")
         tk.Label(win, text="Se o site não deixar baixar direto (é comum), eu abro o guia no navegador: clique em "
                            "\"Download Build File\" que eu pego o arquivo da pasta Downloads.\nSuas joias são mantidas e "
@@ -1230,7 +1075,7 @@ class App:
         self.refresh_gear()
         self.set_status(f"Build carregada: {guide} — {stage.name}  ({stage.ascendancy})  ·  "
                         f"defesa: {build_loader.def_names(self.profile.defences) or 'qualquer uma'}"
-                        + ("  ·  ⏹ Parei a busca que era da outra build; escaneie de novo." if changed else ""))
+                        + ("  ·  ⏹ Parei a busca que era da outra build; procure de novo." if changed else ""))
         self.build_class = stage.ascendancy
         if hasattr(self, "calc_lbl"):
             self.root.after(100, self._reload_calc)
@@ -1261,7 +1106,7 @@ class App:
         self._upd_busy = False
         self.upd_btn.configure(state="normal")
         if updater.is_newer(info):
-            self.upd_btn.configure(text=f"⬇ Instalar a versão nova ({info['version']})", bg=GOLD, fg=BG)
+            self.upd_btn.configure(text=f"⬇ Instalar a versão {info['version']}", fg="#ffd58f")
         if quiet:
             return
         if err:
@@ -1369,7 +1214,7 @@ class App:
         for t in self._rx_terms:
             t.on = t.pattern not in self._rx_off
             v = tk.BooleanVar(value=t.on)
-            cb = tk.Checkbutton(self.rx_box, text=f"{t.label}   ({t.why})   →  {t.pattern}", variable=v,
+            cb = theme.check(self.rx_box, text=f"{t.label}   ({t.why})   →  {t.pattern}", variable=v,
                                 bg=BG, fg=FG, selectcolor=CARD, activebackground=BG, activeforeground=FG,
                                 anchor="w", command=lambda t_=t, v_=v: self._regex_toggle(t_, v_))
             self.rx_box.add(cb)
@@ -1726,7 +1571,7 @@ class App:
             ch = getattr(self.gear, "pob_char", None)
             if ch and not pob_reader.same_class(cls, ch.class_name, ch.ascendancy):
                 self.set_status(f"⚠ O PoB carregado é de {ch.class_name}, mas a build é de {cls.title()}. "
-                                f"Clique em \"Atualizar\" (aba Equipamento) para criar a build {cls.title()} no PoB.")
+                                f"Clique em \"Atualizar\" (em Personagem) para criar a build {cls.title()} no PoB.")
             return
         if len(cands) == 1:
             chosen = cands[0][0]
@@ -1925,17 +1770,23 @@ class App:
         self.spirit_lbl.configure(text=(f"(no PoB suas gemas reservam {res:.0f}; deixe vazio se não falta)"
                                         if res else "(deixe vazio se não falta)"))
         self.gear_tree.delete(*self.gear_tree.get_children())
+        self.gear_scores = {}
+        colors = {"fire": "#ff7e55", "cold": "#6fb4ff", "lightning": "#f0dc66", "chaos": "#cf8cf0"}
+        self.shell.set_res([(gearmod.PT[e], f"{self.gear.total(e):.0f}%", colors.get(e, GOLD))
+                            for e in gearmod.ELEMENTS if self.gear.total(e) is not None])
         order = ["Weapon", "Offhand", "Helm", "BodyArmour", "Gloves", "Boots", "Amulet", "Ring", "Belt", "Charm"]
         swap = list(getattr(self.gear, "swap_items", []) or []) if self.gear.pob_file is not None else []
         set3 = list(getattr(self.gear, "set3_items", []) or []) if self.gear.pob_file is not None else []
         last_w = next((s_ for s_ in ("Offhand", "Weapon") if s_ in self.gear.all_slots), None)
 
-        extra_note = "  (só o Scan compara com esta)"
+        extra_note = "  (só a busca compara com esta)"
 
         def row(label, it, note=""):
             res = gearmod.item_resists(it)
             rtxt = ", ".join(f"{gearmod.PT[e]} {v:+.0f}%" for e, v in res.items() if v) or "—"
             nota = evaluator.evaluate(it, self.profile).score if self.profile else ""
+            if nota != "":
+                self.gear_scores[id(it)] = nota
             self.gear_tree.insert("", "end", values=(label, it.display_name + note, rtxt, nota))
 
         for slot in sorted(self.gear.all_slots, key=lambda s_: order.index(s_) if s_ in order else 99):
@@ -1962,8 +1813,8 @@ class App:
             vals.append(self._jewel_choice())
         old = self.scan_slot_cb.get()
         self.scan_slot_cb["values"] = vals
-        if old not in vals:
-            self.scan_slot_cb.set(vals[-1] if old.startswith("Joias (") and self._sockets() else vals[0])
+        self.scan_slot_cb.set(old if old in vals else
+                              vals[-1] if old.startswith("Joias (") and self._sockets() else vals[0])
 
     def _sockets(self):
         """Espaços de joia do personagem do PoB em uso (vazio se não há PoB ou nenhum espaço)."""
@@ -1985,14 +1836,17 @@ class App:
     def _scan_started(self, stop):
         self._scan_stop = stop
         self._scan_for = (self.guide_cb.get(), self.stage_cb.get())
+        self.scan_what = self.scan_slot_cb.get().replace(buy.ALL, "Todas as peças")
         self.scan_btn.configure(state="disabled")
         self.stop_btn.configure(state="normal")
+        self.buy.show_results()
 
     def _scan_ended(self):
         self._scan_stop = None
         self.scan_progress = None
         self.scan_btn.configure(state="normal")
         self.stop_btn.configure(state="disabled")
+        self.buy.refresh()
 
     def stop_scan(self):
         """Para a busca na hora. O que já foi achado continua na tabela; a thread antiga termina sozinha e o
@@ -2010,7 +1864,7 @@ class App:
         self.render_scan()
         n = len(self.scan_results)
         self.set_status(f"⏹ Busca parada{f' em: {where}' if where else ''}. "
-                        + (f"{n} anúncio(s) achados até aqui continuam na tabela." if n else "Nenhum anúncio até aqui."))
+                        + (f"{n} anúncio(s) achados até aqui continuam na lista." if n else "Nenhum anúncio até aqui."))
 
     def _scan_after_pob(self, stop, again):
         if self._scan_stop is not stop:
@@ -2041,9 +1895,9 @@ class App:
                 cls = pob_reader.base_class(getattr(self, "build_class", ""))
                 other = getattr(self, "_pob_class", cls) != cls
                 self._pob_then = lambda ok: self._scan_after_pob(stop, other)
-                self.set_status("Scan: esperando o PoB terminar a atualização que já está em andamento…")
+                self.set_status("Busca: esperando o PoB terminar a atualização que já está em andamento…")
                 return
-            self.set_status("Scan: primeiro atualizando seu personagem pelo PoB…")
+            self.set_status("Busca: primeiro atualizando seu personagem pelo PoB…")
             self.update_pob(then=lambda ok: self._scan_after_pob(stop, False))
             if not self.pob_update_btn.instate(["disabled"]) and self._scan_stop is stop:
                 self._pob_then = None              # a atualização nem começou: escaneia com o que tem
@@ -2056,9 +1910,9 @@ class App:
                     "Build e personagem diferentes",
                     f"A build escolhida é de {wrong[0]}, mas o personagem carregado do PoB é "
                     f"{wrong[1].class_name} (nível {wrong[1].level}).\n\nAs notas e os ganhos sairiam errados. "
-                    f"Escanear assim mesmo?", default="no", icon="warning"):
+                    f"Procurar assim mesmo?", default="no", icon="warning"):
                 self.set_status(f"Busca não iniciada: escolha a build do seu personagem ({wrong[1].class_name}) lá em "
-                                f"cima, ou clique Atualizar na aba Equipamento para carregar o de {wrong[0]}.")
+                                f"cima, ou clique Atualizar em Personagem para carregar o de {wrong[0]}.")
                 return
         try:
             budget = float(self.budget_var.get().replace(",", ".")) if self.budget_var.get().strip() else None
@@ -2118,7 +1972,8 @@ class App:
         self.scan_kept = kept
         if not slots:
             self._scan_ended()
-            self.set_status("Nada para escanear: nesse(s) slot(s) você usa únicos ("
+            self.buy.show_options()
+            self.set_status("Nada para procurar: nessa(s) peça(s) você usa únicos ("
                             + "; ".join(kept) + "). Desmarque \"Manter os únicos que uso\" para buscar troca.")
             return
 
@@ -2147,7 +2002,7 @@ class App:
                 pass                               # a tela já foi avisada por quem parou
             except Exception as e:
                 traceback.print_exc()
-                errors.append(("Scan", f"erro inesperado: {e}"))
+                errors.append(("Busca", f"erro inesperado: {e}"))
             finally:
                 put("scandone", errors, len(slots))
 
@@ -2163,7 +2018,7 @@ class App:
                 raise PriceError("nenhum espaço de joia livre para trocar")
             table = self.calc.jewel_mods(jewels.reference(socks)["slot"])
             if not table:
-                raise PriceError("o cálculo do PoB está ocupado; escaneie de novo")
+                raise PriceError("o cálculo do PoB está ocupado; procure de novo")
             weights = jewels.Weights(table, guide_jewels)
             weights.radius = jewels.radius_ids(self.calc, socks)      # Time-Lost, para os espaços da árvore
             if not weights.searches():
@@ -2187,7 +2042,7 @@ class App:
         def scan_slots():
             for n, bi in enumerate(slots, 1):
                 check()
-                progress["text"] = f"Escaneando{who}: {bi.label} ({n}/{len(slots)})" + (
+                progress["text"] = f"Procurando{who}: {bi.label} ({n}/{len(slots)})" + (
                     f" · ⚠ {len(errors)} slot(s) com erro" if errors else "")
                 put("progress", progress["text"])
                 put("status", progress["text"] + "… o trade limita as buscas; "
@@ -2286,19 +2141,19 @@ class App:
                 else "nada que sirva pra build dentro do orçamento")
         if not errors:
             if not total:
-                self.set_status(f"✔ Scan terminado ({n_slots} slot(s)): {head}.")
+                self.set_status(f"✔ Busca terminada ({n_slots} slot(s)): {head}.")
             return            # com resultados, o render_scan já mostrou o resumo dos filtros
         failed = [s for s, _ in errors if s != "não escaneados"]
         block = self.pricer.rl.remaining_block()
         if block:
             why = (f"o trade está em pausa ({self.pricer.rl.block_reason}) por mais ~{max(1, round(block / 60))} min. "
-                   f"Isso é o limite do site, não um banimento: espere e escaneie de novo.")
+                   f"Isso é o limite do site, não um banimento: espere e procure de novo.")
         else:
             errs = [(s, m) for s, m in errors if s != "não escaneados"]
             why = "; ".join(f"{s}: {m}" for s, m in errs[:3]) + (" …" if len(errs) > 3 else "")
         skipped = next((m for s, m in errors if s == "não escaneados"), "")
-        self.set_status(f"⚠ Scan terminado com problema: {head}; {len(failed)} de {n_slots} slot(s) falharam"
-                        + (f" e {len(skipped.split(', '))} ficaram sem escanear" if skipped else "")
+        self.set_status(f"⚠ Busca terminada com problema: {head}; {len(failed)} de {n_slots} slot(s) falharam"
+                        + (f" e {len(skipped.split(', '))} ficaram sem busca" if skipped else "")
                         + f". Motivo: {why}")
 
     def _on_focus(self):
@@ -2320,15 +2175,7 @@ class App:
         save_config(self.cfg)
         self.render_scan()
 
-    def _sort_by_column(self, col):
-        names = {"nota": "Nota", "dano": "Ganho (PoB)", "ex": "Preço", "preco": "Preço", "cb": "Custo-benefício",
-                 "req": "Nível", "slot": "Slot", "item": "Item", "vendedor": "Vendedor", "compra": "Compra"}
-        self.sort_cb.set(names.get(col, "Custo-benefício"))
-        self.render_scan()
-
     def render_scan(self):
-        self.scan_tree.delete(*self.scan_tree.get_children())
-        self.scan_rows = {}
         try:
             min_score = int(float(self.minscore_var.get() or 0))
         except ValueError:
@@ -2382,6 +2229,10 @@ class App:
             n_cut = before - len(rows)
         rows.sort(key=key, reverse=reverse)
         fmt = self.pricer.fmt
+        one = len({r["bi"].inventory_id for r in rows}) <= 1
+        keep = self.scan_rows.get((self.scan_tree.selection() or [""])[0])      # não perde o que estava escolhido
+        self.scan_tree.delete(*self.scan_tree.get_children())
+        self.scan_rows = {}
         for r in rows:
             ev, listing = r["ev"], r["listing"]
             price = listing.get("price") or {}
@@ -2402,8 +2253,19 @@ class App:
                 ev.item.req_level or "", "saiu" if r.get("gone") else
                 "mensagem" if _by_message(listing) else "instantânea",
                 (listing.get("account") or {}).get("name", "")),
-                tags=("gone",) if r.get("gone") else ("pick",) if sock else ())
+                tags=("gone",) if r.get("gone") else ("pick",) if sock else (),
+                card={"name": ev.item.display_name, "color": RARITY_COLOR.get(ev.item.rarity, FG), "what": what,
+                      "price": ptxt, "score": ev.score, "icon": (r.get("listing_item") or {}).get("icon", ""),
+                      "where": rep if sock else "" if one else r["bi"].label,
+                      "sub": "já saiu" if r.get("gone") else " · ".join(x for x in (
+                          "" if price.get("currency") == "exalted" or r["exalted"] is None else
+                          f'≈ {fmt(r["exalted"])}', "por mensagem" if _by_message(listing) else "") if x)})
             self.scan_rows[iid] = r
+            if r is keep:
+                self.scan_tree.selection_set(iid)
+        if not self.scan_tree.selection():
+            self._on_scan_select(None)
+        self.buy.refresh()
         shown, total = len(rows), len(self.scan_results)
         if getattr(self, "scan_progress", None):
             # scan ainda rodando: não troca o aviso de progresso pelo resumo
@@ -2424,7 +2286,7 @@ class App:
                 hidden.append(f"{n_worse} que não melhoram seu personagem")
             if n_cut:
                 hidden.append(f"{n_cut} além dos {top} melhores de cada slot (\"Mostrar por slot\": Todos para ver)")
-            self.set_status(f"Scan: mostrando {shown} de {total} anúncios ({', '.join(filt)}, ordenado por "
+            self.set_status(f"Busca: mostrando {shown} de {total} anúncios ({', '.join(filt)}, ordenado por "
                             f"{sort_name.lower()})" + (f". Escondidos: {'; '.join(hidden)}." if hidden else ".")
                             + (jewels.pick_note(len(picks), len(jrows[0]["sockets"])) if picks else "")
                             + (f" Não buscados (únicos que você usa): {'; '.join(self.scan_kept)}."
@@ -2436,15 +2298,19 @@ class App:
         t = self.scan_detail
         t.configure(state="normal")
         t.delete("1.0", "end")
+        self.buy.open_btn.configure(state="normal" if row else "disabled")
         if row:
             ev = row["ev"]
             rep = _replaced_text(ev)
             sock = row.get("pick")
             if sock:
                 rep = f"★ {sock['where']}" + (f", no lugar de {sock['holds']}" if sock["holds"] else " (vazio hoje)")
-            t.insert("end", f"{ev.item.display_name} — nota {ev.score}/100"
+            t.insert("end", ev.item.display_name + "\n", "name")
+            who = (row["listing"].get("account") or {}).get("name", "")
+            t.insert("end", f"Nota {ev.score}/100" + (f" · nível {ev.item.req_level}" if ev.item.req_level else "")
                             + (f" · no seu equipamento: {rep}" if rep else "")
                             + (f" · a nota compara com o modelo do guia ({ev.compare_to})" if ev.compare_to else "")
+                            + (f" · vendedor: {who}" if who else "")
                             + "\n")
             if getattr(ev, "dps", None):
                 d = ev.dps
@@ -2452,14 +2318,15 @@ class App:
                                 + (f" · sua arma: {ev.dps_cur.total:.0f} DPS" if getattr(ev, "dps_cur", None) else "")
                                 + "\n")
             for m in ev.item.mods:
-                t.insert("end", f"   {m.text}\n")
+                t.insert("end", f"   {m.text}\n", "mod")
             for sign, text in ev.reasons:
                 t.insert("end", {"+": "✔ ", "-": "✘ ", "i": "• "}[sign] + text + "\n", sign)
         t.configure(state="disabled")
 
-    def _open_scan_row(self, e):
-        row = self.scan_rows.get(self.scan_tree.identify_row(e.y))
-        if not row or self.scan_tree.identify_region(e.x, e.y) == "heading":
+    def open_selected(self):
+        """Abre no site o anúncio escolhido na lista."""
+        row = self.scan_rows.get((self.scan_tree.selection() or [""])[0])
+        if not row:
             return
         account = (row["listing"].get("account") or {}).get("name")
         name = row["ev"].item.display_name
@@ -2501,7 +2368,7 @@ class App:
         row["gone"] = True
         self.render_scan()
         self.set_status(f"⚠ {row['ev'].item.display_name} não está mais à venda (vendido, retirado ou mudou de preço). "
-                        f"Marquei a linha com \"saiu\"; escolha outro ou escaneie de novo.")
+                        f"Marquei a linha com \"saiu\"; escolha outro ou procure de novo.")
 
     def _open_row(self, _e):
         sel = self.tree.selection()
@@ -2797,27 +2664,8 @@ class App:
         extra = f" · mais barato {self.pricer.fmt(res.low)}" if res.low is not None else ""
         return f"≈ {self.pricer.fmt(res.exalted)}{extra}  ({res.count} anúncios — {res.note})"
 
-    def _show_last(self, ev, price_text):
-        t = self.last_txt
-        t.configure(state="normal")
-        t.delete("1.0", "end")
-        t.insert("end", (ev.item.display_name or "(item)") + "\n", "h")
-        t.insert("end", f"{ev.item.item_class} · {ev.item.rarity}\n\n")
-        t.insert("end", "  ".join(v for v, _ in ev.verdicts) + "\n", "v")
-        if ev.item.is_equipment and self.profile:
-            t.insert("end", f"Serve pra build: {ev.score}/100   (modelo do guia: {ev.compare_to})\n"
-                            if ev.compare_to else f"Serve pra build: {ev.score}/100\n")
-        t.insert("end", f"Preço: {price_text}\n\n", "v")
-        sw = getattr(ev, "swap", None)
-        if sw is not None:
-            tag = {"good": "+", "mid": "i", "bad": "-", "info": "i"}
-            t.insert("end", f"⇄ {sw.title}\n", tag[sw.level])
-            for lv, text in swap.lines(sw):
-                t.insert("end", f"   {text}\n", tag[lv])
-            t.insert("end", "\n")
-        for sign, text in ev.reasons:
-            t.insert("end", {"+": "✔ ", "-": "✘ ", "i": "• "}[sign] + text + "\n", sign)
-        t.configure(state="disabled")
+    def _show_last(self, ev, price_text, url=""):
+        self.item_page.show(ev, price_text, url)
 
     # ------------------------------------------------------------------ fila de eventos
     def _pump(self):
@@ -2847,6 +2695,7 @@ class App:
                             self.shopping_rows[iid]["url"] = url
                 elif kind == "progress":
                     self.scan_progress = msg[1]
+                    self.buy.refresh()
                 elif kind == "scanbatch":
                     self.scan_results.extend(msg[1])
                     self.render_scan()
@@ -2902,7 +2751,7 @@ class App:
                         then = getattr(self, "_pob_then", None)
                         messagebox.showwarning("Atualizar pelo PoB", "Não consegui atualizar: " + why +
                                                "\n\n(A última tela do PoB foi salva em cache\\pob_auto_ultima_tela.png)"
-                                               + ("\n\nO scan vai usar o equipamento da última atualização."
+                                               + ("\n\nA busca vai usar o equipamento da última atualização."
                                                   if then else ""))
                     then, self._pob_then = getattr(self, "_pob_then", None), None
                     if then:
@@ -2927,7 +2776,7 @@ class App:
                     evaluator.decide(ev, value, self.cfg)
                     if self.overlay.current_raw == item.raw and self.overlay.win is not None:
                         self.overlay.show(ev, text, url, keep_pos=True)
-                    self._show_last(ev, text)
+                    self._show_last(ev, text, url)
                     if getattr(self, "session_tab", None) is not None:
                         self.session_tab.note_item(item, value)
         except queue.Empty:

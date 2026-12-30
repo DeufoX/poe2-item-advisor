@@ -26,7 +26,7 @@ class EconomyTab:
         # câmbio
         box = tk.Frame(parent, bg=CARD, padx=10, pady=8, highlightthickness=1, highlightbackground=theme.BRONZE)
         box.pack(fill="x", pady=(0, 6))
-        tk.Label(box, text="Câmbio (em Exalted)", bg=CARD, fg=GOLD, font=("Georgia", 11, "bold")).pack(anchor="w")
+        tk.Label(box, text="Câmbio (em Exalted)", bg=CARD, fg=GOLD, font=theme.title_font(11)).pack(anchor="w")
         self.store_lbl = tk.Label(box, text="", bg=CARD, fg=FG, font=("Segoe UI", 9, "bold"), justify="left")
         layout.autowrap(self.store_lbl).pack(fill="x", pady=(2, 4))
         fr, self.cx = theme.table(box, [("name", "Moeda", 180, "w"), ("ex", "Vale (ex)", 110, "e"),
@@ -46,12 +46,12 @@ class EconomyTab:
         theme.label(g, "Buscar:").pack(side="left")
         self.q_var = tk.StringVar()
         self.q_var.trace_add("write", lambda *a: self.render())
-        tk.Entry(g, textvariable=self.q_var, width=22, bg=CARD, fg=FG, relief="flat").pack(side="left", padx=4)
+        ttk.Entry(g, textvariable=self.q_var, width=22).pack(side="left", padx=4)
         g = flt.group()
         theme.label(g, "Valor mínimo (ex):").pack(side="left")
         self.min_var = tk.StringVar(value=str(app.cfg.get("eco_min_ex", 0.3)))
         self.min_var.trace_add("write", lambda *a: self.render())
-        tk.Entry(g, textvariable=self.min_var, width=6, bg=CARD, fg=FG, relief="flat").pack(side="left", padx=4)
+        ttk.Entry(g, textvariable=self.min_var, width=6).pack(side="left", padx=4)
         g = flt.group()
         theme.label(g, "Duplo clique abre a busca em lote no trade.", muted=True).pack(side="left")
 

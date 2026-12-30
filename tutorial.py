@@ -18,9 +18,9 @@ O programa lê os arquivos .build do planejador de builds do próprio jogo, nest
 
   (Com o OneDrive ligado, Documentos fica em ...\OneDrive\Documentos — o programa acha sozinho.
    Pode organizar em subpastas dentro de BuildPlanner. Se os arquivos estiverem em outro lugar,
-   clique em "Pasta…" ao lado de "Recarregar" e escolha a pasta.)
+   abra Ajustes e clique em "Escolher pasta das builds…".)
 
-• Jeito fácil: copie o link do guia, clique em "Link da build…" (ao lado de "Pasta…") e em "Baixar e atualizar".
+• Jeito fácil: copie o link do guia, abra Ajustes, clique em "Pegar build por link…" e em "Baixar e atualizar".
   Se o site não deixar baixar direto (é comum no Mobalytics, que às vezes só aceita navegador), o programa abre o guia:
   clique em "Download Build File" que ele pega o arquivo da pasta Downloads e atualiza sozinho. Funciona também com
   outros sites que baixam o arquivo .build. Para atualizar depois, clique de novo: o link já vem preenchido.
@@ -31,11 +31,11 @@ O programa lê os arquivos .build do planejador de builds do próprio jogo, nest
   salve na mesma pasta.
 • poe.ninja: na página de um personagem tem o botão "Build Planner" para exportar o arquivo.
 • Path of Building: aba "Import/Export Build" → "Export to in-game build planner".
-• No programa: escolha a Build e a Etapa lá em cima (botão "Recarregar" se acabou de salvar o arquivo).
+• No programa: escolha a build e a etapa no canto de cima (Ajustes → "Recarregar arquivos" se acabou de salvar o arquivo).
 • Nomes: o programa mostra o NOME DO ARQUIVO. Para deixar mais fácil de ler, renomeie os arquivos no formato
-  "Etapa - Nome da build" (ex.: "Endgame - Shield Wall") e clique em "Recarregar". Arquivos da mesma build
+  "Etapa - Nome da build" (ex.: "Endgame - Shield Wall") e clique em "Recarregar arquivos". Arquivos da mesma build
   (mesmo link do guia) ficam juntos, mesmo com nomes diferentes.
-• Defesa: marque lá em cima o tipo de defesa que a build usa — Armadura, Evasão, Escudo de energia, ou mais de um.
+• Defesa: marque em Comprar (ou em Ajustes) o tipo de defesa que a build usa — Armadura, Evasão, Escudo de energia, ou mais de um.
   Com Armadura + Evasão vêm peças só de armadura, só de evasão e as mistas das duas. O programa só recomenda e procura bases com o que você
   marcou; base mista com só um tipo marcado conta pela metade. A escolha fica guardada para cada build.
 
@@ -52,12 +52,12 @@ dano e a sua vida (o mesmo cálculo do PoB).
   d. Escolha o realm "PoE2", clique "Start", escolha a liga e o personagem.
   e. Clique "Passive Tree and Jewels" (confirme com Import) e depois "Items and Skills".
   f. Salve com Ctrl+S e dê um nome (ex.: o nome do personagem).
-  g. No programa, aba "Meu equipamento": ele escolhe sozinho a build do PoB da mesma CLASSE da build que você
+  g. No programa, tela Personagem: ele escolhe sozinho a build do PoB da mesma CLASSE da build que você
      segue (se houver dois personagens da mesma classe, ele pergunta qual é o seu).
   h. Escolha em "Você está no:" o ato em que você está (muda a penalidade de resistência).
 
 Para atualizar depois de trocar de equipamento: botão "🔄 Atualizar" (o programa abre o PoB, importa e salva
-sozinho — não mexa no mouse uns segundos). O scan do mercado faz isso antes de buscar.
+sozinho — não mexa no mouse uns segundos). A busca em Comprar faz isso antes de buscar.
 
 4) NO JOGO
 ----------
@@ -97,12 +97,15 @@ sozinho — não mexa no mouse uns segundos). O scan do mercado faz isso antes d
   Transmutation, Augmentation, Alchemy, Regal ou Exalted. Jogou uma currency? Aperte o botão de novo.
 • Uma tecla por clique, só quando você aperta (nada automático dentro do jogo).
 
-5) AS ABAS
-----------
-• Como usar: instruções rápidas e um resumo das abas; depois de pegar um item, a avaliação dele com todos
-  os motivos (inclui tier de cada mod, potencial e custo de craft).
-• Compras: o que a build pede em cada slot, com link para o trade.
-• Scan: procura itens baratos para a sua build (filtros por slot, nota, preço; ordena por ganho do PoB).
+5) AS TELAS (menu da esquerda)
+------------------------------
+• Item: o último item que você leu, com nota, preço e todos os motivos (inclui tier de cada mod, potencial e custo de
+  craft). Os itens lidos antes ficam embaixo; clique num deles para ver de novo.
+• Comprar: o boneco mostra o que você usa, com a nota de cada peça (vermelho e laranja são as que mais vale trocar).
+  Clique numa peça, ajuste defesa, preço e nível ao lado e clique em Procurar. Os anúncios aparecem no lugar das
+  opções; clique num para ver os detalhes e em "Abrir no trade" para comprar. "Mudar busca" volta às opções.
+  I, II e III trocam o conjunto de armas. Peça apagada = o guia pede e você ainda não tem.
+  "Procurar para todas as peças" faz uma busca por peça. "Lista do guia" mostra o que a build pede em cada slot.
   Armas: busca na ordem Arma 1, Mão secundária 1, Arma 2, Mão secundária 2, Arma 3, Mão secundária 3 (o número é
   o conjunto de armas) e compara cada uma com o que você usa naquela mesma posição, com aquele conjunto na mão.
   Besta com granadas (Gemling): a arma da munição (Incendiary Shot) e a das granadas são medidas cada uma com a sua
@@ -110,28 +113,28 @@ sozinho — não mexa no mouse uns segundos). O scan do mercado faz isso antes d
   Prioridade "Sobrevivência" dá mais peso ao EHP (vida, armadura, evasão, resistências) e menos ao DPS.
   "Manter os únicos que uso" não busca troca para slots onde você usa um único.
   "Buscar joias (N espaços)": o PoB conta os espaços de joia que você tem (nós da árvore e itens com espaço de
-  joia) e quanto cada mod de joia rende no seu personagem. O scan procura joias com os melhores mods, testa cada uma em
-  todos os espaços e marca com ★ a sugerida para cada um. Para procurar só joias, escolha "Joias" em Slot.
-  A conta de cada ★ é com uma joia por vez: depois de comprar a primeira, atualize o PoB e escaneie de novo.
+  joia) e quanto cada mod de joia rende no seu personagem. A busca procura joias com os melhores mods, testa cada uma em
+  todos os espaços e marca com ★ a sugerida para cada um. Para procurar só joias, clique numa joia do boneco.
+  A conta de cada ★ é com uma joia por vez: depois de comprar a primeira, atualize o PoB e procure de novo.
   Pegou mais um espaço na árvore? Reimporte no PoB (botão Atualizar) para ele entrar na conta.
-  Sem o PoB, o scan usa as joias do guia, quando o arquivo da build tem "advisor_jewels" (joias montadas pelo
-  que os jogadores da liga usam; o Mobalytics não traz joia). Elas também aparecem em Compras.
-  "⏹ Parar busca" interrompe na hora e deixa na tabela o que já foi achado. Trocar de build ou de etapa também para
-  a busca. Se a build e o personagem do PoB forem de classes diferentes, o programa pergunta antes de escanear.
+  Sem o PoB, a busca usa as joias do guia, quando o arquivo da build tem "advisor_jewels" (joias montadas pelo
+  que os jogadores da liga usam; o Mobalytics não traz joia). Elas também aparecem na "Lista do guia".
+  "Parar busca" interrompe na hora e deixa na lista o que já foi achado. Trocar de build ou de etapa também para
+  a busca. Se a build e o personagem do PoB forem de classes diferentes, o programa pergunta antes de procurar.
   Anéis: Anel 1 e Anel 2 são buscados e comparados separados, cada um com o anel que você usa naquela posição.
-  O duplo clique confere antes se o item ainda está à venda; se já saiu, a linha fica marcada como "saiu".
+  O duplo clique confere antes se o item ainda está à venda; se já saiu, o anúncio fica marcado como "já saiu".
   Duplo clique abre o anúncio no site (o botão verde "Travel to Hideout" leva ao hideout do vendedor).
-• Revenda: o que comprar na Casa de Câmbio do jogo para revender com lucro (barato em Exalted, mais caro em Divine):
+• Dinheiro → Revenda: o que comprar na Casa de Câmbio do jogo para revender com lucro (barato em Exalted, mais caro em Divine):
   quanto pagar, por quanto vender e quantas unidades dão 1 Divine de lucro. Os preços são a média do dia no poe.ninja:
   clique na linha, digite o preço que aparece no jogo e o programa diz se ainda vale. Teste com 1 unidade antes.
   O outro modo procura únicos da sua lista anunciados abaixo do preço normal.
-• Economia: quanto vale cada moeda/item em Exalted e Chaos, e o que fazer (vender, juntar em lote, largar).
+• Dinheiro → Economia: quanto vale cada moeda/item em Exalted e Chaos, e o que fazer (vender, juntar em lote, largar).
   O programa guarda as cotações e, depois de 12 h, diz em qual moeda vale guardar o saldo.
-• Filtro: cria dois filtros a partir do que você usa (NeverSink etc.) + destaques do programa (itens caros, bases
+• Filtro → Filtro de loot: cria dois filtros a partir do que você usa (NeverSink etc.) + destaques do programa (itens caros, bases
   de craft de topo, bases e únicos da build):
   "PoE2 Advisor" (geral) e "PoE2 Advisor - Classe" (ex.: Duelist), que também esconde o equipamento fraco: armas que
   a classe não usa, defesas que a build não usa e bases antigas. Nenhum dos dois esconde currency
-  (só o Scroll of Wisdom, do nível 65 em diante; dá para desligar na aba).
+  (só o Scroll of Wisdom, do nível 65 em diante; dá para desligar na tela).
   O da classe nunca esconde únicos, joias, anéis, amuletos, cintos, itens com qualidade/soquetes extras nem raros de
   tier alto. Quer encher menos o inventário? Ligue o "Modo restrito": no arquivo da classe, arma e armadura só
   aparecem se forem da build, de tier 5, com qualidade/soquetes extras ou base branca que vende.
@@ -140,14 +143,14 @@ sozinho — não mexa no mouse uns segundos). O scan do mercado faz isso antes d
   O programa consulta os preços sozinho e aos poucos (a primeira vez leva mais de 1 hora) e refaz o filtro.
   No jogo: Opções → Jogo → Filtro de itens → escolha um deles. Ao gerar de novo, clique em Recarregar.
   Trocou de personagem? Escolha a build dele no programa (gera o filtro da classe) e troque o filtro no jogo.
-• Sessão: lê o log do jogo (Client.txt) e mostra tempo por mapa, mapas feitos, mortes, tempo parado em
+• Dinheiro → Sessão: lê o log do jogo (Client.txt) e mostra tempo por mapa, mapas feitos, mortes, tempo parado em
   hideout/cidade e quanto valeram os itens avaliados em cada mapa. Preencha o saldo do começo e o atual para
   ver o ganho por hora.
-• Equipamento: personagem do PoB, ato atual, habilidade usada para o DPS, resistências.
-• Regex: texto para colar na busca dos vendedores NPC (destaca itens úteis para a build).
-• Gemas: as gemas da etapa escolhida.
+• Personagem → Equipamento: personagem do PoB, ato atual, habilidade usada para o DPS, resistências.
+• Filtro → Regex de vendedor: texto para colar na busca dos vendedores NPC (destaca itens úteis para a build).
+• Personagem → Gemas do guia: as gemas da etapa escolhida.
 
-"Seguir o jogo" (lá em cima): pelo log do jogo o programa ajusta sozinho o seu nível, o ato (penalidade de
+"Seguir o jogo" (em Ajustes): pelo log do jogo o programa ajusta sozinho o seu nível, o ato (penalidade de
 resistência) e a etapa do guia enquanto você está na campanha. As etapas de endgame você escolhe.
 
 Bônus da campanha: ao entrar num mapa com bônus permanente (Espírito, vida, resistência, pontos de passiva), um aviso
@@ -158,17 +161,17 @@ pelo título para mudar de lugar. Personagem novo recomeça a lista.
 No endgame (área 78+), um lembrete curto no começo do mapa mostra os bônus permanentes da Expedição que faltam
 (Vorana's, Medved's, Olroth's e Uhtred's Boon). Eles saem de Remnant com 10 runas; na lista de recompensas, o programa
 manda pegar o que falta. Já tem algum? Clique em "✔ Peguei". O ✕ esconde o lembrete até reabrir o programa.
-Para desligar tudo: "Avisar bônus da campanha no mapa".
+Para desligar tudo: Ajustes → "Avisar bônus da campanha ao lado do minimapa".
 
 A janelinha: arraste pelo título; "📌 Fixar aqui" faz ela abrir sempre no mesmo lugar; Ctrl+Alt+H esconde ou
 mostra de novo a última avaliação.
 
-"⬇ Atualizar programa" (no rodapé): procura a versão nova no GitHub, baixa, confere e instala; o programa fecha e
-reabre sozinho, com suas configurações e seu equipamento. Ao abrir, ele só avisa no botão quando há versão nova.
+"Versão … · atualizar" (embaixo do menu): procura a versão nova no GitHub, baixa, confere e instala; o programa fecha e
+reabre sozinho, com suas configurações e seu equipamento. Ao abrir, ele só avisa ali quando há versão nova.
 
 6) PROBLEMAS
 ------------
-• "Nenhuma build do PoB encontrada": salve a build no PoB (Ctrl+S) e clique ↻ na aba Meu equipamento.
+• "Nenhuma build do PoB encontrada": salve a build no PoB (Ctrl+S) e clique ↻ na tela Personagem.
 • "o login do PoB venceu": no PoB, clique "Authorize with Path of Exile" de novo.
 • O trade às vezes pede para esperar (muitas buscas): o programa espera sozinho.
 • Se o programa fechar sozinho, os arquivos cache\erros.txt e cache\queda.txt dizem o motivo.

@@ -328,7 +328,7 @@ class Pricer:
                              f"~{self.rl.remaining_block() // 60 + 1} min", web_url)
         if r.status_code in (502, 503, 504):
             raise PriceError(f"o site do trade está fora do ar (erro {r.status_code}), quase sempre por manutenção. "
-                             f"Não é erro do programa nem bloqueio: escaneie de novo quando o servidor voltar.", web_url)
+                             f"Não é erro do programa nem bloqueio: procure de novo quando o servidor voltar.", web_url)
         html = "html" in (r.headers.get("content-type") or "").lower()
         if r.status_code in (403, 405) or html:
             self.rl.block(REFUSED_PAUSE, f"o site recusou a busca automática, erro {r.status_code}")

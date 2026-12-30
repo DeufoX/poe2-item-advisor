@@ -21,12 +21,12 @@ class FilterTab:
         box = tk.Frame(parent, bg=CARD, padx=12, pady=10, highlightthickness=1, highlightbackground=theme.BRONZE)
         box.pack(fill="x", pady=(8, 6))
         tk.Label(box, text="Filtro de loot do PoE2 Advisor", bg=CARD, fg=GOLD,
-                 font=("Georgia", 12, "bold")).pack(anchor="w")
+                 font=theme.title_font(12)).pack(anchor="w")
         layout.autowrap(tk.Label(box, bg=CARD, fg=FG, text=(
             "Cria os filtros na pasta do jogo: o filtro que você já usa (ex.: NeverSink) com os destaques do "
             "programa por cima (o que vale dinheiro ou serve pra sua build). São dois arquivos: \"PoE2 Advisor\" "
             "(geral) e \"PoE2 Advisor - Classe\" (ex.: Duelist), que também esconde o equipamento fraco para a "
-            "classe da build escolhida lá em cima."))).pack(fill="x", pady=(4, 8))
+            "classe da build escolhida no canto de cima."))).pack(fill="x", pady=(4, 8))
         self.base_lbl = tk.Label(box, text="", bg=CARD, fg=theme.MUTED, justify="left")
         layout.autowrap(self.base_lbl).pack(fill="x")
 
@@ -35,37 +35,37 @@ class FilterTab:
         g = opt.group()
         theme.label(g, "Destacar moedas e itens que valem a partir de (ex):").pack(side="left")
         self.min_var = tk.StringVar(value=str(cfg.get("filter_min_ex", 2)))
-        tk.Entry(g, textvariable=self.min_var, width=6, bg=CARD, fg=FG, relief="flat").pack(side="left", padx=6)
+        ttk.Entry(g, textvariable=self.min_var, width=6).pack(side="left", padx=6)
         self.craft_var = tk.BooleanVar(value=cfg.get("filter_craft", True))
         g = opt.group()
-        tk.Checkbutton(g, text="Bases brancas que vendem; sem preço ainda, ilvl", variable=self.craft_var, bg=BG, fg=FG,
+        theme.check(g, text="Bases brancas que vendem; sem preço ainda, ilvl", variable=self.craft_var, bg=BG, fg=FG,
                        selectcolor=CARD, activebackground=BG).pack(side="left", padx=0)
         self.ilvl_var = tk.StringVar(value=str(cfg.get("filter_craft_ilvl", 80)))
         ttk.Spinbox(g, from_=60, to=82, textvariable=self.ilvl_var, width=4).pack(side="left", padx=4)
         self.build_var = tk.BooleanVar(value=cfg.get("filter_build", True))
         g = opt.group()
-        tk.Checkbutton(g, text="Bases e únicos da build", variable=self.build_var, bg=BG, fg=FG,
+        theme.check(g, text="Bases e únicos da build", variable=self.build_var, bg=BG, fg=FG,
                        selectcolor=CARD, activebackground=BG).pack(side="left", padx=0)
         self.cur_var = tk.BooleanVar(value=cfg.get("filter_currency", True))
         g = opt.group()
-        tk.Checkbutton(g, text="Nunca esconder currency", variable=self.cur_var, bg=BG, fg=FG,
+        theme.check(g, text="Nunca esconder currency", variable=self.cur_var, bg=BG, fg=FG,
                        selectcolor=CARD, activebackground=BG).pack(side="left", padx=0)
         self.wis_var = tk.BooleanVar(value=cfg.get("filter_hide_wisdom", True))
         g = opt.group()
-        tk.Checkbutton(g, text=f"Esconder Scroll of Wisdom (nível {loot_filter.WISDOM_LEVEL}+)", variable=self.wis_var,
+        theme.check(g, text=f"Esconder Scroll of Wisdom (nível {loot_filter.WISDOM_LEVEL}+)", variable=self.wis_var,
                        bg=BG, fg=FG, selectcolor=CARD, activebackground=BG).pack(side="left", padx=0)
         self.class_var = tk.BooleanVar(value=cfg.get("filter_by_class", True))
         g = opt.group()
-        tk.Checkbutton(g, text="Arquivo à parte por classe (esconde equipamento fraco)", variable=self.class_var,
+        theme.check(g, text="Arquivo à parte por classe (esconde equipamento fraco)", variable=self.class_var,
                        bg=BG, fg=FG, selectcolor=CARD, activebackground=BG).pack(side="left", padx=0)
         self.strict_var = tk.BooleanVar(value=cfg.get("filter_strict", False))
         g = opt.group()
-        tk.Checkbutton(g, text="Modo restrito: esconder arma e armadura barata (só no arquivo da classe)",
+        theme.check(g, text="Modo restrito: esconder arma e armadura barata (só no arquivo da classe)",
                        variable=self.strict_var, bg=BG, fg=FG, selectcolor=CARD, activebackground=BG).pack(
             side="left", padx=0)
         self.auto_var = tk.BooleanVar(value=cfg.get("filter_auto", True))
         g = opt.group()
-        tk.Checkbutton(g, text="Atualizar sozinho ao abrir o programa", variable=self.auto_var, bg=BG, fg=FG,
+        theme.check(g, text="Atualizar sozinho ao abrir o programa", variable=self.auto_var, bg=BG, fg=FG,
                        selectcolor=CARD, activebackground=BG).pack(side="left", padx=0)
 
         row = layout.Flow(parent, bg=BG)
@@ -78,7 +78,7 @@ class FilterTab:
 
         legend = tk.Frame(parent, bg=CARD, padx=12, pady=10)
         legend.pack(fill="x", pady=(4, 0))
-        tk.Label(legend, text="Como fica no chão", bg=CARD, fg=GOLD, font=("Georgia", 10, "bold")).pack(anchor="w")
+        tk.Label(legend, text="Como fica no chão", bg=CARD, fg=GOLD, font=theme.title_font(10)).pack(anchor="w")
         for bg, fg, txt in (("#c81414", "#ffffff", "Fundo vermelho + estrela vermelha no mapa: vale 1 Divine ou mais"),
                             ("#d70096", "#ffffff", "Fundo rosa + estrela rosa: vale 10 ex ou mais"),
                             ("#8c0096", "#ffe1ff", "Fundo roxo + círculo roxo: vale o mínimo escolhido acima (ou 10+ de uma barata)"),

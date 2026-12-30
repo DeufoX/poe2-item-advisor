@@ -1,4 +1,9 @@
-- Em tela ultralarga (32:9), o aviso de bônus agora fica ao lado do minimapa, e não na faixa preta.
+- Visual novo no programa inteiro: menu na esquerda, molduras trabalhadas e tudo mais limpo. As 11 abas viraram 7 telas.
+- Comprar: o boneco mostra suas peças com a imagem e a nota de cada uma. Clique numa peça e ele procura só ela no mercado.
+- Os anúncios aparecem em cartões, com a imagem do item, o que muda no seu personagem e o preço.
+- Tela Item: o último item lido e os anteriores. A janelinha do jogo e o aviso do minimapa também mudaram de visual.
+- As opções que ficavam no topo agora estão em Ajustes.
+- (1.5.24) Em tela ultralarga (32:9), o aviso de bônus fica ao lado do minimapa, e não na faixa preta.
 - (1.5.23) Bônus permanentes da Expedição (Vorana's, Medved's, Olroth's e Uhtred's Boon). Na lista de recompensas do Remnant, o programa manda pegar o que falta, e um lembrete curto aparece no começo dos mapas de nível 78 ou mais.
 - (1.5.22) Aviso dos bônus permanentes da campanha ao lado do minimapa: o que matar ou pegar, o que você ganha e qual opção escolher.
 - (1.5.22) Na cidade, lembra o que ficou para trás. Pontos de passiva somem sozinhos; nos outros, clique em "Peguei". Dá para arrastar ou desligar lá em cima.

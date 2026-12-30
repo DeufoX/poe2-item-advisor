@@ -12,7 +12,7 @@ import re
 import tkinter as tk
 from tkinter import font as tkfont, ttk
 
-BG = "#0e0c0a"
+BG = "#17140f"
 
 
 def scale(widget):
@@ -195,23 +195,6 @@ def fit_columns(tv, flex_from=150):
         for c in cols:
             tv.column(c, width=width[c])
     tv.bind("<Configure>", on, add="+")
-
-
-def fit_tabs(nb, widest=14, narrowest=3):
-    """Janela estreita: tira a folga das abas antes que o Tk corte os nomes."""
-    style = ttk.Style(nb)
-    f = tkfont.Font(root=nb, font=style.lookup("TNotebook.Tab", "font") or "TkDefaultFont")
-    vpad = 6
-
-    def on(e):
-        tabs = nb.tabs()
-        room = e.width - 16 - sum(f.measure(nb.tab(t, "text")) + 10 for t in tabs)
-        pad = max(narrowest, min(widest, room // (2 * len(tabs)))) if tabs else widest
-        if nb._pad != pad:
-            nb._pad = pad
-            style.configure("TNotebook.Tab", padding=(pad, vpad))
-    nb._pad = None
-    nb.bind("<Configure>", on, add="+")
 
 
 def fit_rows(area, widget, share, low, high, line=None):

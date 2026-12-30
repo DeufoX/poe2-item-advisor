@@ -12,8 +12,8 @@ Passe o mouse num item no Path of Exile 2, clique o **botão lateral do mouse** 
 ## Baixar
 
 Em **Releases**, baixe o `PoE2-Item-Advisor.zip`, extraia numa pasta sua (ex.: Documentos) e abra o
-`PoE2 Item Advisor.exe`. O passo a passo está no `LEIA-ME.txt`. Depois disso, o botão **⬇ Atualizar programa**, no
-rodapé, baixa e instala as versões novas; config, equipamento e cache ficam como estão.
+`PoE2 Item Advisor.exe`. O passo a passo está no `LEIA-ME.txt`. Depois disso, o texto **atualizar**, embaixo
+do menu, baixa e instala as versões novas; config, equipamento e cache ficam como estão.
 
 Ferramenta não oficial, sem ligação com a Grinding Gear Games. `pob_engine/_SimpleGraphic.def.lua` vem do
 Path of Building Community (licença MIT).
@@ -23,7 +23,7 @@ Path of Building Community (licença MIT).
 1. Dê dois cliques em `iniciar.bat` (na primeira vez ele instala o que precisa).
 2. No PoE2, use **Tela cheia em janela** (Windowed Fullscreen). Em tela cheia exclusiva a janelinha não aparece por cima.
 3. No programa, escolha a **Build** e a **Etapa** (Act 1, Act 2… Endgame) que você está seguindo.
-4. No jogo: mouse em cima do item → **botão lateral da frente do mouse** (ou **Ctrl+D**). Dá pra trocar o botão em "Botão do mouse" na tela. Também funciona se você mesmo apertar **Ctrl+C** no item.
+4. No jogo: mouse em cima do item → **botão lateral da frente do mouse** (ou **Ctrl+D**). Dá pra trocar o botão em **Ajustes**. Também funciona se você mesmo apertar **Ctrl+C** no item.
 
 ### Recompensas da expedição
 Com a lista "Runeshape Combinations" aberta, o mesmo botão lê as opções na tela e mostra qual vale mais
@@ -41,26 +41,26 @@ leitura é exata. Para desligar: `"read_ground_items": false` no `config.json`.
 
 ### A build
 O programa lê sozinho os arquivos `.build` que o Mobalytics exporta para o jogo, em
-`Documentos\My Games\Path of Exile 2\BuildPlanner`. Para trocar ou atualizar, clique em **Link da build…** e cole o link do guia
-(ou exporte os arquivos no site e clique em **Recarregar**).
+`Documentos\My Games\Path of Exile 2\BuildPlanner`. Para trocar ou atualizar, abra **Ajustes → Pegar build por link…** e cole o link do guia
+(ou exporte os arquivos no site e clique em **Recarregar arquivos**).
 
-### Abas
-- **Como usar**: instruções rápidas e um resumo das abas; depois de copiar um item, a análise completa dele.
-- **Como instalar**: o tutorial completo (PoB, onde salvar a build, cada opção).
-- **Lista de compras**: cada slot da etapa escolhida. **Buscar preços no trade** mostra quanto custa
-  (únicos pelo nome; raros com a maioria dos mods da build). Duplo clique abre a busca pronta no site do trade.
-- **Scan do mercado**: põe seu orçamento por item e seu nível e clica **Escanear mercado**. Para cada slot da
-  etapa ele pega os anúncios de **compra instantânea** mais baratos com os mods da build, dá nota a cada um e
-  mostra os melhores. Clique numa linha para ver o porquê; **duplo clique** abre no site só aquele anúncio —
-  aí é clicar no saquinho verde (**Travel to Hideout**) e você vai direto pro hideout do vendedor.
-- **Meu equipamento**: ligue **Registrar equipamento**, abra a tela do personagem no jogo e clique (botão do mouse)
+### Telas (menu da esquerda)
+- **Item**: o último item lido, com nota, preço e o porquê.
+- **Comprar**: o boneco com o que você usa e a nota de cada peça. Clique numa peça, ajuste defesa, preço e nível e clique
+  em **Procurar**: ele pega os anúncios de **compra instantânea** mais baratos com os mods da build e dá nota a cada um.
+  **Duplo clique** abre no site só aquele anúncio; aí é clicar no saquinho verde (**Travel to Hideout**).
+  Em **Lista do guia** está o que a build pede em cada peça.
+- **Ajuda** e **Ajustes**: o tutorial completo; build por link, defesa, botão do mouse, liga e avisos do jogo.
+- As molduras e botões (`assets/ui`) são desenho próprio, gerado por `tools/ui_art.py`. As imagens dos itens são do jogo:
+  não vêm com o programa, são puxadas na hora (trade e poe2db) e ficam em `cache/icones`.
+- **Personagem**: ligue **Registrar equipamento**, abra a tela do personagem no jogo e clique (botão do mouse)
   em cada item que você usa. Preencha as **resistências atuais** que a tela do personagem mostra.
   A partir daí a nota considera o teto de 75% (resistência que passa do teto não vale ponto), avisa se trocar
-  um item derruba uma resistência e mostra se o item é melhor ou pior que o seu atual. O scan também procura
+  um item derruba uma resistência e mostra se o item é melhor ou pior que o seu atual. A busca também procura
   a resistência que falta em cada slot e ignora a que já está no teto ("Considerar meu equipamento").
   Atualize as resistências quando trocar de item ou mudar de ato.
   **Mais fácil: pelo Path of Building (PoE2).** No PoB, use Import/Export Build, faça o login oficial da GGG,
-  importe o personagem com "Items" marcado e salve (Ctrl+S). Aqui, em "Meu equipamento", clique ↻, escolha a
+  importe o personagem com "Items" marcado e salve (Ctrl+S). Aqui, em **Personagem**, clique ↻, escolha a
   build e **Usar este personagem**: itens equipados e resistências (já com passivas e penalidade de ato) entram
   sozinhos. Escolha em **"Você está no"** o ato atual: o PoB calcula com a penalidade de Endgame (-60%) por
   padrão, e o programa refaz a conta para o seu ato (e soma as missões de resistência dos atos anteriores).

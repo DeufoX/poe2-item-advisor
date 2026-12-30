@@ -79,7 +79,7 @@ class FlipTab:
             g = flow.group()
             theme.label(g, text).pack(side="left")
             var = tk.StringVar(value=str(cfg.get(key, default)))
-            tk.Entry(g, textvariable=var, width=width, bg=CARD, fg=FG, relief="flat").pack(side="left", padx=4)
+            ttk.Entry(g, textvariable=var, width=width).pack(side="left", padx=4)
             return var
 
         self.opts = tk.Frame(parent, bg=BG)
@@ -132,12 +132,12 @@ class FlipTab:
         g = fl.group()
         theme.label(g, "1 unidade custa").pack(side="left")
         self.ex_var = tk.StringVar()
-        tk.Entry(g, textvariable=self.ex_var, width=8, bg=CARD, fg=FG, relief="flat").pack(side="left", padx=4)
+        ttk.Entry(g, textvariable=self.ex_var, width=8).pack(side="left", padx=4)
         theme.label(g, "ex").pack(side="left")
         g = fl.group()
         theme.label(g, "1 Divine dá").pack(side="left")
         self.per_var = tk.StringVar()
-        tk.Entry(g, textvariable=self.per_var, width=8, bg=CARD, fg=FG, relief="flat").pack(side="left", padx=4)
+        ttk.Entry(g, textvariable=self.per_var, width=8).pack(side="left", padx=4)
         theme.label(g, "unidades").pack(side="left")
         self.chk = theme.label(self.f_chk, "")
         layout.autowrap(self.chk).pack(fill="x", pady=(0, 4))

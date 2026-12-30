@@ -1,83 +1,51 @@
-"""Tema visual no estilo do HUD do PoE2: fundo preto-amarronzado, molduras de bronze, texto bege, títulos dourados.
-
-Os botões e abas são imagens desenhadas aqui (com Pillow) e usadas pelo ttk como "9-slice":
-a moldura fica fixa e o meio estica com o texto.
-"""
+"""Tema visual: cores, fontes e os estilos do ttk, com as peças desenhadas de ui.py (assets/ui)."""
 import tkinter as tk
 from tkinter import font as tkfont, ttk
 
-import base64
-import io
-
-from PIL import Image, ImageDraw
-
 import layout
+import ui
 
 # ---- paleta ----
-BG = "#0e0c0a"          # fundo da janela
-CARD = "#1a1612"        # painéis
-PANEL2 = "#231d17"      # painéis destacados / cabeçalhos
-FG = "#d9ccb4"          # texto
-MUTED = "#8c7f6a"       # texto secundário
-GOLD = "#e3c07a"        # títulos
-BRONZE = "#7a5c33"      # molduras
+BG = ui.BG              # fundo dos painéis
+CARD = "#0f0d0a"        # caixas dentro deles
+PANEL2 = "#241d15"      # cabeçalhos
+FG = "#e4dccb"          # texto
+MUTED = "#a89c85"       # texto secundário
+GOLD = "#e6c98a"        # títulos
+BRONZE = "#66542f"      # molduras
 BRONZE_HI = "#c9a35f"   # moldura acesa
-RED = "#a3271f"         # destaque (botão principal)
-SEL = "#4a2a1c"         # seleção em tabelas
-GOOD, BAD, INFO = "#7fbf5a", "#d9634f", "#a7b4c2"
-TITLE_FONT = ("Georgia", 12, "bold")
+SEL = "#4a2a14"         # seleção em tabelas
+GOOD, BAD, INFO = "#8fc96a", "#e8735c", "#b3bcc8"
+TITLE_FONT = ("Georgia", 12, "bold")       # apply() troca pela fonte de título do programa, se ela existir
 
-_imgs = []              # manter referências (senão o Tk apaga as imagens)
-
-
-def _vgrad(w, h, top, bottom):
-    im = Image.new("RGBA", (w, h))
-    d = ImageDraw.Draw(im)
-    for y in range(h):
-        t = y / max(1, h - 1)
-        c = tuple(int(top[i] * (1 - t) + bottom[i] * t) for i in range(3)) + (255,)
-        d.line((0, y, w, y), fill=c)
-    return im
+_imgs = {}              # manter referências (senão o Tk apaga as imagens)
 
 
-def _hex(c):
-    c = c.lstrip("#")
-    return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
+def title_font(size, bold=True):
+    return (TITLE_FONT[0], size, "bold") if bold else (TITLE_FONT[0], size)
 
 
-def _button(top, bottom, frame, inner, glow=None, w=48, h=30):
-    im = _vgrad(w, h, _hex(top), _hex(bottom))
-    d = ImageDraw.Draw(im)
-    d.rectangle((0, 0, w - 1, h - 1), outline=_hex(frame) + (255,), width=2)       # moldura de bronze
-    d.rectangle((2, 2, w - 3, h - 3), outline=_hex(inner) + (255,), width=1)        # filete interno
-    if glow:                                                                         # brilho no topo
-        d.line((4, 3, w - 5, 3), fill=_hex(glow) + (255,), width=1)
-    for x, y in ((0, 0), (w - 4, 0), (0, h - 4), (w - 4, h - 4)):                   # cantos reforçados
-        d.rectangle((x, y, x + 3, y + 3), fill=_hex(frame) + (255,))
-    return im
+def _img(key, im):
+    if key not in _imgs:
+        _imgs[key] = ui.photo(im)
+    return _imgs[key]
 
 
-def _tab(top, bottom, frame, underline=None, w=40, h=28):
-    im = _vgrad(w, h, _hex(top), _hex(bottom))
-    d = ImageDraw.Draw(im)
-    d.line((0, h - 1, 0, 0), fill=_hex(frame) + (255,), width=1)
-    d.line((0, 0, w - 1, 0), fill=_hex(frame) + (255,), width=1)
-    d.line((w - 1, 0, w - 1, h - 1), fill=_hex(frame) + (255,), width=1)
-    if underline:
-        d.rectangle((2, h - 3, w - 3, h - 1), fill=_hex(underline) + (255,))
-    return im
-
-
-def _tk(im):
-    # PNG em memória lido pelo próprio Tk (sem o ImageTk do Pillow, que falha em pastas de caminho longo)
-    buf = io.BytesIO()
-    im.save(buf, "PNG")
-    p = tk.PhotoImage(data=base64.b64encode(buf.getvalue()))
-    _imgs.append(p)
-    return p
+def _pushes(style, el, name, w, h, k, art, border, extra=()):
+    """Elemento de botão com as imagens de cada estado (normal, mouse em cima, apertado, desligado)."""
+    z = lambda v: max(1, round(v * k))
+    make = lambda tag, **kw: _img((el, tag), ui.nine(art, z(w), z(h), name, **kw))
+    style.element_create(el, "image", make("n"),
+                         ("disabled", make("d", light=0.55, gray=True)), ("pressed", make("p", light=0.8)),
+                         ("active", make("a", light=1.3)), *extra,
+                         border=(z(border[0]), z(border[1])), padding=0, sticky="nsew")
 
 
 def apply(root):
+    global TITLE_FONT
+    TITLE_FONT = (ui.title_family(root), 12, "bold")
+    k = layout.scale(root)
+    z = lambda v: max(1, round(v * k))
     style = ttk.Style(root)
     try:
         style.theme_use("clam")
@@ -85,49 +53,41 @@ def apply(root):
         pass
 
     # ---- botões ----
-    normal = _tk(_button("#3a2f22", "#1c1610", BRONZE, "#2a2117", glow="#5a4730"))
-    hover = _tk(_button("#4d3d29", "#261d14", BRONZE_HI, "#3a2d1e", glow="#8a6d42"))
-    press = _tk(_button("#18130e", "#2a2118", BRONZE_HI, "#120e0a"))
-    dis = _tk(_button("#1d1914", "#151210", "#3d3226", "#1a1612"))
-    style.element_create("Poe.Button.border", "image", normal,
-                         ("disabled", dis), ("pressed", press), ("active", hover),
-                         border=6, sticky="nsew")
-    style.layout("TButton", [("Poe.Button.border", {"sticky": "nsew", "children": [
-        ("Button.padding", {"sticky": "nsew", "children": [("Button.label", {"sticky": "nsew"})]})]})])
-    style.configure("TButton", foreground=FG, padding=(12, 5), font=("Segoe UI", 9, "bold"), anchor="center")
-    style.map("TButton", foreground=[("disabled", "#5c5244"), ("active", GOLD)])
+    def button(name, el, art, art_k, w, h, border, fg, hi, font, padding):
+        _pushes(style, el, art_k * k, w, h, k, art, border)
+        style.layout(name, [(el, {"sticky": "nsew", "children": [
+            ("Button.padding", {"sticky": "nsew", "children": [("Button.label", {"sticky": "nsew"})]})]})])
+        style.configure(name, foreground=fg, background=BG, padding=padding, font=font, anchor="center")
+        style.map(name, foreground=[("disabled", "#6f6554"), ("active", hi)], background=[])
+    bold = ("Segoe UI", 9, "bold")
+    button("TButton", "Poe.Button", "btn", 0.6, 60, 30, (13, 13), FG, "#ffe2a6", bold, (z(15), z(6)))
+    # principal: vermelho, com as pontas
+    button("Accent.TButton", "Poe.Accent", "hot", 0.6, 80, 34, (19, 16), "#ffeabd", "#fff6dc", bold,
+           (z(26), z(9)))
+    button("Go.TButton", "Poe.Go", "hot", 0.92, 120, 52, (29, 25), "#ffeabd", "#fff6dc", title_font(12),
+           (z(42), z(14)))
+    button("On.TButton", "Poe.On", "row_on", 0.8, 60, 30, (13, 13), "#dff0c4", "#f3ffdf", bold, (z(14), z(5)))
 
-    # botão principal (vermelho com moldura dourada, como os botões de destaque do jogo)
-    a_normal = _tk(_button("#7a1d17", "#3a0c09", BRONZE_HI, "#5a1510", glow="#b0453a"))
-    a_hover = _tk(_button("#972820", "#4a110c", "#f0d08a", "#6e1a14", glow="#d06050"))
-    a_press = _tk(_button("#3a0c09", "#6a1913", "#f0d08a", "#2a0806"))
-    style.element_create("Poe.Accent.border", "image", a_normal,
-                         ("disabled", dis), ("pressed", a_press), ("active", a_hover),
-                         border=6, sticky="nsew")
-    style.layout("Accent.TButton", [("Poe.Accent.border", {"sticky": "nsew", "children": [
-        ("Button.padding", {"sticky": "nsew", "children": [("Button.label", {"sticky": "nsew"})]})]})])
-    style.configure("Accent.TButton", foreground="#f3e2bd", padding=(14, 5), font=("Segoe UI", 9, "bold"))
-    style.map("Accent.TButton", foreground=[("disabled", "#5c5244"), ("active", "#fff2d0")])
-
-    # botão "ligado" (registro de equipamento)
-    on = _tk(_button("#2f4a1f", "#16240e", "#9cc46a", "#24391a", glow="#5f8a3c"))
-    style.element_create("Poe.On.border", "image", on, ("active", on), border=6, sticky="nsew")
-    style.layout("On.TButton", [("Poe.On.border", {"sticky": "nsew", "children": [
-        ("Button.padding", {"sticky": "nsew", "children": [("Button.label", {"sticky": "nsew"})]})]})])
-    style.configure("On.TButton", foreground="#e6f3cf", padding=(12, 5), font=("Segoe UI", 9, "bold"))
-
-    # ---- abas ----
-    t_norm = _tk(_tab("#211b15", "#15110d", "#4a3a26"))
-    t_hover = _tk(_tab("#2e251b", "#1a150f", BRONZE))
-    t_sel = _tk(_tab("#3a2e20", "#1f1912", BRONZE_HI, underline=GOLD))
-    style.element_create("Poe.Tab", "image", t_norm, ("selected", t_sel), ("active", t_hover),
-                         border=(4, 4, 4, 4), sticky="nsew")
-    style.layout("TNotebook.Tab", [("Poe.Tab", {"sticky": "nsew", "children": [
-        ("Notebook.padding", {"side": "top", "sticky": "nsew", "children": [
-            ("Notebook.label", {"side": "top", "sticky": ""})]})]})])
-    style.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(6, 6, 6, 0))
-    style.configure("TNotebook.Tab", foreground=MUTED, padding=(14, 6), font=("Georgia", 10))
-    style.map("TNotebook.Tab", foreground=[("selected", GOLD), ("active", FG)])
+    # ---- campos (texto, listas, números) ----
+    f_n = _img("field", ui.nine("field", z(40), z(26), 0.8 * k))
+    f_f = _img("field_f", ui.nine("field", z(40), z(26), 0.8 * k, light=1.5))
+    f_d = _img("field_d", ui.nine("field", z(40), z(26), 0.8 * k, light=0.6))
+    style.element_create("Poe.field", "image", f_n, ("disabled", f_d), ("focus", f_f), ("active", f_f),
+                         border=z(9), padding=(z(4), z(3)), sticky="nsew")
+    style.layout("TEntry", [("Poe.field", {"sticky": "nsew", "children": [
+        ("Entry.padding", {"sticky": "nsew", "children": [("Entry.textarea", {"sticky": "nsew"})]})]})])
+    style.layout("TCombobox", [("Poe.field", {"sticky": "nsew", "children": [
+        ("Combobox.downarrow", {"side": "right", "sticky": "ns"}),
+        ("Combobox.padding", {"expand": "1", "sticky": "nsew", "children": [
+            ("Combobox.textarea", {"sticky": "nsew"})]})]})])
+    style.layout("TSpinbox", [("Poe.field", {"sticky": "nsew", "children": [
+        ("null", {"side": "right", "sticky": "", "children": [
+            ("Spinbox.uparrow", {"side": "top", "sticky": "e"}),
+            ("Spinbox.downarrow", {"side": "bottom", "sticky": "e"})]}),
+        ("Spinbox.padding", {"sticky": "nsew", "children": [("Spinbox.textarea", {"sticky": "nsew"})]})]})])
+    pad = (z(6), z(3), z(3), z(3))
+    for name in ("TEntry", "TCombobox", "TSpinbox"):
+        style.configure(name, padding=pad)
 
     # ---- resto ----
     style.configure(".", background=BG, foreground=FG, fieldbackground=CARD, bordercolor=BRONZE,
@@ -138,15 +98,21 @@ def apply(root):
                     bordercolor=BRONZE, borderwidth=1)
     style.map("Treeview", background=[("selected", SEL)], foreground=[("selected", GOLD)])
     style.configure("Treeview.Heading", background=PANEL2, foreground=GOLD, bordercolor=BRONZE,
-                    relief="flat", font=("Georgia", 9, "bold"))
+                    relief="flat", font=title_font(9), padding=(z(4), z(4)))
     style.map("Treeview.Heading", background=[("active", "#2e251b")])
-    style.configure("TCombobox", fieldbackground=CARD, background=PANEL2, foreground=FG, arrowcolor=GOLD,
-                    bordercolor=BRONZE, selectbackground=CARD, selectforeground=GOLD)
+    style.configure("TCombobox", fieldbackground=CARD, background=CARD, foreground=FG, arrowcolor=GOLD,
+                    arrowsize=z(13), bordercolor=CARD, lightcolor=CARD, darkcolor=CARD, selectbackground=CARD, selectforeground=GOLD)
     style.map("TCombobox", fieldbackground=[("readonly", CARD)], foreground=[("readonly", FG)],
               selectbackground=[("readonly", CARD)], selectforeground=[("readonly", GOLD)])
     style.configure("Vertical.TScrollbar", background=PANEL2, troughcolor=BG, bordercolor=BG, arrowcolor=BRONZE_HI)
     style.configure("Horizontal.TScrollbar", background=PANEL2, troughcolor=BG, bordercolor=BG, arrowcolor=BRONZE_HI)
-    style.configure("TSpinbox", fieldbackground=CARD, foreground=FG, arrowcolor=GOLD, background=PANEL2)
+    for bar in ("Vertical.TScrollbar", "Horizontal.TScrollbar"):      # lista que cabe inteira: barra apagada
+        style.configure(bar, lightcolor=PANEL2, darkcolor=PANEL2, gripcount=0)
+        style.map(bar, background=[("disabled", BG), ("active", "#4a3b26")], bordercolor=[("disabled", BG)],
+                  lightcolor=[("disabled", BG)], darkcolor=[("disabled", BG)], arrowcolor=[("disabled", BG)],
+                  troughcolor=[("disabled", BG)])
+    style.configure("TSpinbox", fieldbackground=CARD, foreground=FG, arrowcolor=GOLD, background=CARD,
+                    arrowsize=z(9), bordercolor=CARD, lightcolor=CARD, darkcolor=CARD)
     style.configure("TEntry", fieldbackground=CARD, foreground=FG, insertcolor=GOLD)
     style.configure("TCheckbutton", background=BG, foreground=FG, indicatorbackground=CARD,
                     indicatorforeground=GOLD)
@@ -170,6 +136,28 @@ def button(parent, text="", command=None, accent=False, **kw):
     for k in ("bg", "fg", "relief", "activebackground", "activeforeground", "font", "padx", "pady", "bd"):
         kw.pop(k, None)
     return ttk.Button(parent, text=text, command=command, style="Accent.TButton" if accent else "TButton", **kw)
+
+
+def check(parent, **kw):
+    """Caixa de marcar com a gema que acende. Aceita as opções de tk.Checkbutton."""
+    for o in ("selectcolor", "activebackground", "activeforeground"):
+        kw.pop(o, None)
+    bg = kw.pop("bg", BG)
+    k = layout.scale(parent)
+    off, on = _img("sock", ui.art("sock", 0.8 * k)), _img("sock_on", ui.art("sock_on", 0.8 * k))
+    return tk.Checkbutton(parent, image=off, selectimage=on, compound="left", indicatoron=False, bg=bg,
+                          selectcolor=bg, activebackground=bg, fg=kw.pop("fg", FG), activeforeground="#ffe2a6",
+                          relief="flat", offrelief="flat", overrelief="flat", bd=0, highlightthickness=0,
+                          cursor="hand2", padx=2, **kw)
+
+
+def section(parent, text, first=False):
+    """Título de seção com o fio dourado."""
+    fr = tk.Frame(parent, bg=BG)
+    fr.pack(fill="x", pady=(8 if first else 14, 6))
+    tk.Label(fr, text=text, bg=BG, fg=GOLD, font=title_font(10)).pack(side="left")
+    tk.Frame(fr, bg=BRONZE, height=1).pack(side="left", fill="x", expand=True, padx=(10, 0))
+    return fr
 
 
 def table(parent, columns, height=None):

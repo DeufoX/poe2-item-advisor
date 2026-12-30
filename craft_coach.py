@@ -1013,7 +1013,7 @@ def advise(item, profile, gear, calc, check=lambda: None):
     if item.corrupted:
         return Advice(STOP, "Corrompido: não dá para craftar mais nada nele.")
     if gear is None or gear.pob_file is None or not calc.loaded or profile is None:
-        return Advice(INFO, "Para avaliar o craft, carregue o seu personagem do PoB na aba Equipamento.")
+        return Advice(INFO, "Para avaliar o craft, carregue o seu personagem do PoB em Personagem.")
     if item.slot == "Jewel":
         return _advise_jewel(item, profile, calc, check)
     n = evaluator.charm_slots(item) if item.slot == "Belt" else None
@@ -1149,8 +1149,8 @@ def _judge(item, profile, gear, m, key, rival, place, check):
         return head
     if top.p < MIN_CHANCE and (st.rarity == "Normal" or not fresh or fresh.p < MIN_CHANCE):
         head = Advice(STOP, f"Não compensa craftar: só {_pct(top.p)} de chance de ganhar da sua")
-        lines.append(("bad", f"Ganhar de {rival} ({place}) custaria ≈ {_ex(top.per)}. Compre pronta pelo Scan." if top.p else
-                      f"Nenhum final simulado ganhou de {rival} ({place}). Compre pronta pelo Scan."))
+        lines.append(("bad", f"Ganhar de {rival} ({place}) custaria ≈ {_ex(top.per)}. Compre pronta em Comprar." if top.p else
+                      f"Nenhum final simulado ganhou de {rival} ({place}). Compre pronta em Comprar."))
     elif top.p < MIN_CHANCE:
         head = Advice(STOP, "Pare aqui: quase sem chance de ganhar da sua")
         lines.append(("bad", f"Mesmo terminando ({_ex(top.cost)}), {_pct(top.p)} de chance; {again}."))
@@ -1173,7 +1173,7 @@ def _judge(item, profile, gear, m, key, rival, place, check):
             lines.append(("info", f"Para comparar: {again}."))
         lines += _hopes(m, sim, st, mv, wanted)
         if not wins:
-            lines.append(("info", f"Se o Scan tiver uma melhor que a sua por menos de {_ex(top.per)}, compre pronta."))
+            lines.append(("info", f"Se em Comprar houver uma melhor que a sua por menos de {_ex(top.per)}, compre pronta."))
     head.lines = lines + tail
     if st.rarity == "Normal" and gear is not None:
         head.lines += _better_bases(item, m, gear, wanted) + _ilvl_note(item, m)
