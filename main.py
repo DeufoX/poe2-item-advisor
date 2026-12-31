@@ -82,6 +82,7 @@ DEFAULT_CONFIG = {
     "remote_seconds": 12,
     "scan_budget_exalted": 10,
     "char_level": "",
+    "stage_auto": False,          # a etapa de endgame foi escolhida pelo log do jogo, não por você
     "trade_status": "securable",
     "user_agent": "poe2-item-advisor/0.1 (ferramenta pessoal)",
 }
@@ -600,9 +601,9 @@ class App:
 
         # --- cabeçalho: build e etapa
         self.guide_cb = ttk.Combobox(sh.cv, state="readonly", width=20)
-        self.guide_cb.bind("<<ComboboxSelected>>", lambda e: self._on_guide())
+        self.guide_cb.bind("<<ComboboxSelected>>", lambda e: self._by_hand(self._on_guide))
         self.stage_cb = ttk.Combobox(sh.cv, state="readonly", width=20)
-        self.stage_cb.bind("<<ComboboxSelected>>", lambda e: self._on_stage())
+        self.stage_cb.bind("<<ComboboxSelected>>", lambda e: self._by_hand(self._on_stage))
         sh.add_head(self.guide_cb)
         sh.add_head(self.stage_cb)
 
@@ -1111,6 +1112,11 @@ class App:
         self.guide_cb.set(guide)
         self._on_guide(keep_stage=True)
 
+    def _by_hand(self, fn):
+        """Você escolheu a build ou a etapa: a de endgame não volta sozinha para a campanha."""
+        self.cfg["stage_auto"] = False
+        fn()
+
     def _on_guide(self, keep_stage=False):
         guide = self.guide_cb.get()
         stages = self.guides.get(guide, [])
@@ -1550,13 +1556,16 @@ class App:
         # etapa do guia: só troca entre etapas de ato (as de endgame você escolhe)
         stages = self.guides.get(self.guide_cb.get(), [])
         cur_stage = next((s for s in stages if s.name == self.stage_cb.get()), None)
-        if cur_stage is None or cur_stage.order >= 20:
+        if cur_stage is None:
+            return
+        lvl = log.level[2] if log.level else None
+        if cur_stage.order >= 20 and not (self.cfg.get("stage_auto") and act is not None and lvl and lvl < 65):
             return
         if endgame:
+            if lvl and lvl < 55:      # mapa de um amigo ou de outro personagem seu: este ainda está na campanha
+                return
             target = next((s for s in sorted(stages, key=lambda s: s.order) if s.order >= 20), None)
         else:
-            lvl = log.level[2] if log.level else None
-
             def fits(st):
                 n = st.name.lower()
                 m = re.search(r"(?:level|lvl|n[íi]vel)\s*(\d+)\s*(?:-|–|a|to)\s*(\d+)", n)
@@ -1573,6 +1582,7 @@ class App:
                               None)
         if target is not None and target.name != cur_stage.name:
             self.stage_cb.set(target.name)
+            self.cfg["stage_auto"] = target.order >= 20
             self._on_stage()
             self.set_status(f"Etapa trocada sozinha para \"{target.name}\" (pelo log do jogo: "
                             f"{'endgame' if endgame else f'Ato {act}'}).")

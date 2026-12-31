@@ -1,5 +1,6 @@
-- Modo Remote Play: os bônus permanentes da campanha também aparecem, uma vez por mapa.
-- Build de uma classe sem personagem no PoB: os itens são avaliados só pelo guia, sem comparar com o personagem antigo.
+- Etapa da build: entrar num mapa de endgame com um personagem ainda na campanha (mapa de um amigo, ou outro personagem seu) não troca mais a etapa. E, se ela trocar sozinha, volta quando você voltar aos atos.
+- (1.6.4) Modo Remote Play: os bônus permanentes da campanha também aparecem, uma vez por mapa.
+- (1.6.4) Build de uma classe sem personagem no PoB: os itens são avaliados só pelo guia, sem comparar com o personagem antigo.
 - (1.6.3) Ajustes → Modo Remote Play (Steam): a janelinha também aparece quando você joga à distância pelo Steam.
 - (1.6.2) Jogo no segundo monitor: a janelinha abre na tela do jogo, e a leitura de item no chão, baú e recompensa funciona nela.
 - (1.6.1) Títulos com a letra Cinzel, no estilo do jogo.
