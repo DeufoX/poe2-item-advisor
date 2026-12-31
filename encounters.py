@@ -28,6 +28,8 @@ class Panel:
     sub: str = ""
     rows: list = field(default_factory=list)        # (texto, valor, nota, nível)
     notes: list = field(default_factory=list)       # (nível, texto)
+    actions: list = field(default_factory=list)     # (texto do botão, o que faz)
+    source: str = "Preços do poe.ninja"
 
 
 def ex(v):

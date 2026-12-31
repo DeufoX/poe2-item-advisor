@@ -211,6 +211,12 @@ class Gear:
         self.set3_items = []
         self.save()
 
+    def release(self):
+        """Solta o personagem do PoB (é de outra classe): sem itens nem resistências até haver um da classe certa."""
+        self.stop_pob()
+        self.slots, self.resists = {}, {}
+        self.save()
+
     def pob_changed(self):
         try:
             return self.pob_file is not None and self.pob_file.stat().st_mtime != getattr(self, "pob_mtime", None)

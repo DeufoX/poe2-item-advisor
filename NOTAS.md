@@ -1,4 +1,6 @@
-- Ajustes → Modo Remote Play (Steam): a janelinha também aparece quando você joga à distância pelo Steam.
+- Modo Remote Play: os bônus permanentes da campanha também aparecem, uma vez por mapa.
+- Build de uma classe sem personagem no PoB: os itens são avaliados só pelo guia, sem comparar com o personagem antigo.
+- (1.6.3) Ajustes → Modo Remote Play (Steam): a janelinha também aparece quando você joga à distância pelo Steam.
 - (1.6.2) Jogo no segundo monitor: a janelinha abre na tela do jogo, e a leitura de item no chão, baú e recompensa funciona nela.
 - (1.6.1) Títulos com a letra Cinzel, no estilo do jogo.
 - (1.6.0) Visual novo no programa inteiro: menu na esquerda, molduras trabalhadas e tudo mais limpo. As 11 abas viraram 7 telas.

@@ -5,6 +5,7 @@ import time
 import tkinter as tk
 
 import campaign
+import encounters
 import layout
 import theme
 import ui
@@ -39,6 +40,7 @@ class CampaignHint:
         self.win = None
         self.key = None                      # o que está desenhado
         self.closed = None                   # visita em que você fechou o aviso
+        self.told = set()                    # Modo Remote Play: o que a janelinha já mostrou por mapa
         self.boons_off = False               # fechou o lembrete da Expedição: só volta ao reabrir o programa
         self.log = None
         app.root.after(2500, self._tick)
@@ -71,10 +73,36 @@ class CampaignHint:
             title, hints = self.track.hints(cur.code, guide, quests, asc, prof.defence if prof else "")
         if not hints or self.closed == cur.start:
             return self.hide()
+        if self.app.cfg.get("remote_play") and not boons:
+            told = (cur.code, tuple(h.id for h in hints))
+            if told not in self.told and time.time() - cur.start >= 2:
+                self.told.add(told)                  # uma vez por mapa: a janelinha tira o teclado do jogo
+                return self.app.overlay.show_panel(self.panel(title, hints))
         key = (title, tuple(hints), rect)
         if self.win is None or key != self.key:
             self.key = key
             self._draw(title, hints, rect, cur)
+
+    def panel(self, title, hints):
+        """O aviso no formato da janelinha: no Steam Remote Play o do minimapa não é transmitido."""
+        one = len(hints) == 1
+        return encounters.Panel(
+            title, " · ".join(h.gain for h in hints), "good",
+            notes=[("info" if one else "", h.text if one else f"{h.gain}: {h.text}") for h in hints],
+            actions=[("✔ Peguei" if one else f"✔ Peguei: {h.gain}", lambda rid=h.id: self._done(rid)) for h in hints],
+            source="Aparece uma vez por mapa")
+
+    def here(self):
+        """Painel com o que há neste mapa da campanha; None se não há nada."""
+        cur = self.log.current() if self.log else None
+        if cur is None or cur.kind in ("mapa", "endgame"):
+            return None
+        guide = self.app.guide_cb.get()
+        stages = self.app.guides.get(guide, [])
+        title, hints = self.track.hints(cur.code, guide, next((s.quests for s in stages if s.quests), None),
+                                        next((s.ascendancy for s in stages if s.ascendancy), ""),
+                                        self.app.profile.defence if self.app.profile else "")
+        return self.panel(title, hints) if hints else None
 
     def _boon_time(self, cur):
         """Começo de um mapa novo onde o Remnant de 10 runas pode sair (voltar pelo portal não conta)."""

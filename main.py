@@ -449,13 +449,15 @@ class Overlay:
         for lv, text in p.notes:
             tk.Label(body, text=text, bg=BG, fg=col[lv], font=("Segoe UI", 9), wraplength=440, justify="left").pack(
                 anchor="w", pady=(4, 0))
+        for text, fn in p.actions:
+            theme.button(body, text=text, command=lambda fn=fn: (fn(), self.close())).pack(anchor="w", pady=(6, 0))
         btns = tk.Frame(body, bg=BG)
         btns.pack(anchor="w", pady=(8, 0))
         theme.button(btns, text="Fechar", command=self.close).pack(side="left")
         self.pin_btn = theme.button(btns, text="📌 Fixada" if self.app.cfg.get("overlay_pinned") else "📌 Fixar aqui",
                                     command=self._pin_toggle)
         self.pin_btn.pack(side="left", padx=6)
-        tk.Label(body, text=f"Preços do poe.ninja · {self._hint()}", bg=BG, fg=MUTED, font=("Segoe UI", 8)).pack(anchor="w", pady=(4, 0))
+        tk.Label(body, text=f"{p.source} · {self._hint()}", bg=BG, fg=MUTED, font=("Segoe UI", 8)).pack(anchor="w", pady=(4, 0))
         self._place(keep_pos)
 
     def _place(self, keep_pos):
@@ -1416,7 +1418,7 @@ class App:
 
     # ---- cálculo do PoB (sem janela): DPS/vida/resistências com cada item
     def _pob_hook(self, item, slot=None, role=None):
-        if not self.calc.loaded:
+        if not self.calc.loaded or self.gear.pob_file is None:
             return None
         # build com arma de munição e arma de granadas: cada uma é medida com a habilidade que dispara
         sk = self.calc.skill_for(role) if role else None
@@ -1455,6 +1457,9 @@ class App:
 
     def _on_calc_ready(self, info, err):
         self._calc_busy = False
+        if self.gear.pob_file is None:                     # soltou o personagem enquanto a conta rodava
+            self._calc_again = False
+            return
         if self._calc_again:
             self._calc_again = False
             self._reload_calc()
@@ -1637,8 +1642,10 @@ class App:
         if not cands:
             ch = getattr(self.gear, "pob_char", None)
             if ch and not pob_reader.same_class(cls, ch.class_name, ch.ascendancy):
-                self.set_status(f"⚠ O PoB carregado é de {ch.class_name}, mas a build é de {cls.title()}. "
-                                f"Clique em \"Atualizar\" (em Personagem) para criar a build {cls.title()} no PoB.")
+                if self.gear.pob_file is not None:
+                    self._release_pob()
+                self.set_status(f"Ainda não há {cls.title()} no PoB: os itens são avaliados só pelo guia. Para comparar com o "
+                                f"que você usa, clique em \"Atualizar\" (em Personagem).")
             return
         if len(cands) == 1:
             chosen = cands[0][0]
@@ -1667,6 +1674,19 @@ class App:
                 self.use_pob()
                 self.set_status(f"PoB: usando {Path(chosen).stem} (mesma classe da build: {cls.title()}). "
                                 + self.gear.summary())
+
+    def _release_pob(self):
+        """A build agora é de outra classe: comparar com os itens do personagem antigo daria tudo errado."""
+        self.cfg["pob_last"] = str(self.gear.pob_file)       # modelo para o "Atualizar" criar a build da classe nova
+        save_config(self.cfg)
+        self.gear.release()
+        self.jewel_sockets = self.jewel_table = None
+        self.calc_lbl.configure(text="", fg=FG)
+        self.skill_cb.set("")
+        self.skill_cb["values"] = []
+        self._load_resist_fields()
+        self.refresh_gear()
+        self._update_pob_label()
 
     def _ask_pob_choice(self, cls, cands, current=None):
         win = tk.Toplevel(self.root)
@@ -1732,18 +1752,20 @@ class App:
         if self.gear.pob_file is None:
             self.refresh_pob_list()
             self._auto_pick_pob()
-        if self.gear.pob_file is None:
+        last = Path(self.cfg.get("pob_last") or "")
+        src = self.gear.pob_file or (last if last.is_file() else None)
+        if src is None:
             if then:
                 return False
             messagebox.showinfo("Atualizar pelo PoB", "Primeiro escolha a build do PoB (e importe o personagem "
                                                      "nela uma vez, com o login da sua conta).")
             return
-        ch = getattr(self.gear, "pob_char", None)
+        ch = getattr(self.gear, "pob_char", None) or pob_reader.load_character(src)
         # palavras aceitas na lista de personagens do PoB: classe + ascendências dela ("Sorceress", "Stormweaver"…)
         expect = tuple(x for x in ((ch.class_name, ch.ascendancy) if ch else ()) if x and x != "None")
         if ch and ch.class_name:
             expect = tuple(dict.fromkeys(expect + pob_reader.class_terms(ch.class_name)))
-        build = Path(self.gear.pob_file)
+        build = Path(src)
         # o guia é de outra classe (ex.: PoB com a Duelist e o guia de Sorceress): usa/cria o arquivo da classe
         gcls = pob_reader.base_class(getattr(self, "build_class", ""))
         if gcls and ch and not pob_reader.same_class(gcls, ch.class_name, ch.ascendancy):
@@ -2594,7 +2616,11 @@ class App:
         self.set_status("O jogo não copiou nenhum item. No chão, deixe o mouse em cima do NOME do item "
                         "(o rótulo) até o quadro dele aparecer e clique de novo.")
         if self.cfg.get("remote_play"):              # à distância o aviso pequeno não aparece
-            self.overlay.show_panel(encounters.Panel("Não peguei o item", "PASSE O MOUSE EM CIMA E TENTE DE NOVO", "mid"))
+            panel = self.campaign.here()             # sem item no mouse, o atalho mostra os bônus do mapa
+            if panel:
+                panel.source = "Não peguei item nenhum no mouse"
+            self.overlay.show_panel(panel or encounters.Panel(
+                "Não peguei o item", "PASSE O MOUSE EM CIMA E TENTE DE NOVO", "mid", source="Leitura do item"))
             return
         try:
             tip = tk.Toplevel(self.root)
