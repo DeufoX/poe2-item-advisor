@@ -163,6 +163,10 @@ No endgame (área 78+), um lembrete curto no começo do mapa mostra os bônus pe
 manda pegar o que falta. Já tem algum? Clique em "✔ Peguei". O ✕ esconde o lembrete até reabrir o programa.
 Para desligar tudo: Ajustes → "Avisar bônus da campanha ao lado do minimapa".
 
+Jogando pelo Steam Remote Play: ligue Ajustes → "Modo Remote Play (Steam)". O Steam só transmite a imagem do jogo; com
+esse modo a janelinha assume a tela por 12 segundos e depois o jogo volta sozinho. Para voltar antes: Esc, o mesmo
+botão, ou um clique no jogo. Enquanto ela está na frente o teclado não controla o personagem: use com ele parado.
+
 A janelinha: arraste pelo título; "📌 Fixar aqui" faz ela abrir sempre no mesmo lugar; Ctrl+Alt+H esconde ou
 mostra de novo a última avaliação.
 

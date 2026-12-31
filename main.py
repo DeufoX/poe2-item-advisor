@@ -78,6 +78,8 @@ DEFAULT_CONFIG = {
     "sell_threshold_exalted": 5,
     "good_score": 55,
     "overlay_seconds": 25,
+    "remote_play": False,           # a janelinha vem para a frente: só assim o Steam Remote Play a transmite
+    "remote_seconds": 12,
     "scan_budget_exalted": 10,
     "char_level": "",
     "trade_status": "securable",
@@ -206,6 +208,20 @@ def game_focused():
         return True
 
 
+def front_window():
+    u = ctypes.windll.user32
+    u.GetForegroundWindow.restype = ctypes.c_void_p
+    return u.GetForegroundWindow() or 0
+
+
+def bring_front(hwnd):
+    """Põe a janela na frente. O toque no Alt é o que faz o Windows aceitar a troca pedida por outro programa."""
+    u = ctypes.windll.user32
+    u.keybd_event(0x12, 0, 0, 0)
+    u.keybd_event(0x12, 0, 2, 0)
+    u.SetForegroundWindow(ctypes.c_void_p(hwnd))
+
+
 class Overlay:
     """Janelinha sem borda, sempre por cima, perto do mouse."""
 
@@ -217,6 +233,11 @@ class Overlay:
         self.current_raw = None
         self.last = None                 # (ev, texto do preço, link) da última janelinha, para o atalho
         self.panel = None                # recompensas, monstro de essência ou baú (no lugar de last)
+        # Modo Remote Play: com o jogo na frente o Steam transmite só a imagem dele; com a janelinha na frente, a tela
+        self.hwnd = 0                    # janela do Windows da janelinha, quando ela está com o teclado
+        self.game = 0                    # para onde devolver o teclado
+        self.since = 0.0
+        self._old = None                 # a anterior, que só some depois que a nova assumir a frente
 
     def toggle(self):
         """Atalho: esconde a janelinha, ou mostra de novo a última avaliação."""
@@ -252,14 +273,46 @@ class Overlay:
             if self.app.cfg.get("overlay_pinned"):
                 self.app.cfg["overlay_pos"] = [x, y]
 
+    def in_front(self):
+        return bool(self.hwnd) and front_window() == self.hwnd
+
     def close(self, *_):
+        back = self.game if self.in_front() else 0
+        self.hwnd = 0
+        if back:
+            bring_front(back)                        # devolve o teclado ao jogo antes de sumir
+        self._drop()
+
+    def _drop(self):
         if self.win is not None:
             self.win.destroy()
             self.win = None
 
+    def _take_front(self, was_open, keep_pos):
+        """Modo Remote Play: a janelinha assume a frente. Se você já voltou para o jogo, atualizar o preço não a traz."""
+        held, old, self._old = self._old is not None, self._old, None
+        if self.app.cfg.get("remote_play"):
+            fresh = game_focused() and not (was_open and keep_pos)
+            if fresh:
+                self.game, self.since = front_window(), time.time()
+            if fresh or held:
+                w = self.win
+                w.update()                           # precisa existir na tela para receber o teclado
+                self.hwnd = ctypes.windll.user32.GetParent(w.winfo_id()) or w.winfo_id()
+                w.bind("<Escape>", self.close)
+                bring_front(self.hwnd)
+                w.focus_force()
+        if old is not None:
+            old.destroy()
+
     def _frame(self):
         """Janelinha nova e vazia, sem borda; devolve a área do conteúdo."""
-        self.close()
+        self._was_open = self.win is not None
+        if self.in_front():
+            self._old, self.win = self.win, None
+        else:
+            self.hwnd = 0
+            self._drop()
         w = tk.Toplevel(self.app.root)
         self.win = w
         w.overrideredirect(True)
@@ -272,6 +325,11 @@ class Overlay:
         body = tk.Frame(self.ornate, bg=BG, padx=6, pady=2)
         body.pack()
         return body
+
+    def _hint(self):
+        if self.app.cfg.get("remote_play"):
+            return f"{self.app.cfg.get('hotkey', 'ctrl+d').upper()} ou ESC: voltar ao jogo"
+        return f"{self.app.cfg.get('overlay_toggle_key', 'ctrl+alt+h').upper()}: esconder/mostrar"
 
     def _title(self, body, title):
         title.pack(anchor="w")
@@ -363,8 +421,7 @@ class Overlay:
         self.pin_btn = theme.button(btns, text="📌 Fixada" if self.app.cfg.get("overlay_pinned") else "📌 Fixar aqui",
                                     command=self._pin_toggle)
         self.pin_btn.pack(side="left")
-        tk.Label(body, text=f"{self.app.cfg.get('overlay_toggle_key', 'ctrl+alt+h').upper()}: esconder/mostrar"
-                 + (" · usou uma currency? Copie o item de novo" if coach_on else ""),
+        tk.Label(body, text=self._hint() + (" · usou uma currency? Copie o item de novo" if coach_on else ""),
                  bg=BG, fg=MUTED, font=("Segoe UI", 8)).pack(anchor="w", pady=(4, 0))
         if price_url:
             self.set_url(price_url)
@@ -398,8 +455,7 @@ class Overlay:
         self.pin_btn = theme.button(btns, text="📌 Fixada" if self.app.cfg.get("overlay_pinned") else "📌 Fixar aqui",
                                     command=self._pin_toggle)
         self.pin_btn.pack(side="left", padx=6)
-        tk.Label(body, text=f"Preços do poe.ninja · {self.app.cfg.get('overlay_toggle_key', 'ctrl+alt+h').upper()}: "
-                            "esconder/mostrar", bg=BG, fg=MUTED, font=("Segoe UI", 8)).pack(anchor="w", pady=(4, 0))
+        tk.Label(body, text=f"Preços do poe.ninja · {self._hint()}", bg=BG, fg=MUTED, font=("Segoe UI", 8)).pack(anchor="w", pady=(4, 0))
         self._place(keep_pos)
 
     def _place(self, keep_pos):
@@ -425,9 +481,9 @@ class Overlay:
         w.geometry(f"+{x}+{y}")
         if self.hide_job:
             root.after_cancel(self.hide_job)
-        secs = int(self.app.cfg.get("overlay_seconds", 25))
-        if secs > 0:
-            self.hide_job = root.after(secs * 1000, self.close)
+        self._take_front(self._was_open, keep_pos)
+        secs = int(self.app.cfg.get("remote_seconds", 12) if self.hwnd else self.app.cfg.get("overlay_seconds", 25))
+        self.hide_job = root.after(secs * 1000, self.close) if secs > 0 else None
 
     def set_price(self, text, url="", verdicts=None):
         if self.win is None:
@@ -783,6 +839,12 @@ class App:
         theme.check(fl.group(), text="Avisar bônus da campanha ao lado do minimapa", variable=self.campaign_var,
                     command=lambda: self.cfg.__setitem__("campaign_hint", self.campaign_var.get())).pack()
         fl = row()
+        self.remote_var = tk.BooleanVar(value=self.cfg.get("remote_play", False))
+        theme.check(fl.group(), text="Modo Remote Play (Steam)", variable=self.remote_var,
+                    command=self._on_remote).pack()
+        theme.label(fl.group(), "A janelinha assume a tela por uns segundos e devolve o jogo. Use só jogando à distância.",
+                    muted=True).pack()
+        fl = row()
         g = fl.group()
         field(g, "Botão do mouse que lê o item")
         self.mouse_cb = ttk.Combobox(g, state="readonly", width=24, values=[n for n, _ in MOUSE_CHOICES])
@@ -807,6 +869,10 @@ class App:
         t.pack(side="left")
         t.bind("<FocusOut>", lambda ev: self._on_threshold())
         self._on_follow()
+
+    def _on_remote(self):
+        self.cfg["remote_play"] = self.remote_var.get()
+        save_config(self.cfg)
 
     def _on_follow(self):
         self.cfg["follow_game"] = self.follow_var.get()
@@ -2445,6 +2511,10 @@ class App:
         self.set_status(f"Gatilho do mouse: {self.mouse_cb.get()}")
 
     def _on_hotkey(self):
+        if self.overlay.in_front():                       # Modo Remote Play: o mesmo botão devolve o jogo
+            if time.time() - self.overlay.since > 1.2:    # tecla ainda segurada não fecha o que acabou de abrir
+                self.q.put(("call", self.overlay.close))
+            return
         if self.cfg.get("only_when_game_focused", True) and not game_focused():
             return
         # print da tela já no clique: se for item no chão (o jogo não copia), lemos o quadro dele
@@ -2523,6 +2593,9 @@ class App:
         self.overlay.close()
         self.set_status("O jogo não copiou nenhum item. No chão, deixe o mouse em cima do NOME do item "
                         "(o rótulo) até o quadro dele aparecer e clique de novo.")
+        if self.cfg.get("remote_play"):              # à distância o aviso pequeno não aparece
+            self.overlay.show_panel(encounters.Panel("Não peguei o item", "PASSE O MOUSE EM CIMA E TENTE DE NOVO", "mid"))
+            return
         try:
             tip = tk.Toplevel(self.root)
             tip.overrideredirect(True)
