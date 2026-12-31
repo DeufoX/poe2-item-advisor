@@ -93,8 +93,9 @@ def read_lines(img: Image.Image, scale: float = 2.0):
     return out
 
 
-def grab_screen():
-    return ImageGrab.grab(all_screens=False)
+def grab_screen(box=None):
+    """Print do monitor inteiro (box = os cantos dele); sem box, o principal."""
+    return ImageGrab.grab(bbox=box, all_screens=True) if box else ImageGrab.grab(all_screens=False)
 
 
 @dataclass

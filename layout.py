@@ -279,6 +279,21 @@ def work_area(root, x=None, y=None):
     return 0, 0, root.winfo_screenwidth(), root.winfo_screenheight() - 60
 
 
+def monitor_at(x, y):
+    """(esquerda, topo, direita, baixo) do monitor inteiro mais perto do ponto; None se o Windows falhar."""
+    try:
+        u = ctypes.WinDLL("user32")
+        u.MonitorFromPoint.argtypes, u.MonitorFromPoint.restype = [wt.POINT, wt.DWORD], wt.HANDLE
+        u.GetMonitorInfoW.argtypes = [wt.HANDLE, ctypes.POINTER(_MONITORINFO)]
+        mi = _MONITORINFO(cbSize=ctypes.sizeof(_MONITORINFO))
+        if u.GetMonitorInfoW(u.MonitorFromPoint(wt.POINT(int(x), int(y)), 2), ctypes.byref(mi)):
+            r = mi.rcMonitor
+            return r.left, r.top, r.right, r.bottom
+    except Exception:
+        pass
+    return None
+
+
 def clamp_geometry(root, geometry, frame=(16, 40)):
     """Ajusta 'LxA+X+Y' salvo para caber inteiro no monitor em que a janela estava (ou no mais próximo)."""
     m = re.fullmatch(r"(\d+)x(\d+)\+(-?\d+)\+(-?\d+)", geometry or "")

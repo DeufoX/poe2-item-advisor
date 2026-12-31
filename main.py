@@ -201,7 +201,7 @@ def game_focused():
         hwnd = ctypes.windll.user32.GetForegroundWindow()
         buf = ctypes.create_unicode_buffer(256)
         ctypes.windll.user32.GetWindowTextW(hwnd, buf, 256)
-        return "Path of Exile" in buf.value
+        return buf.value.startswith("Path of Exile")
     except Exception:
         return True
 
@@ -407,19 +407,20 @@ class Overlay:
         root, w = self.app.root, self.win
         w.update_idletasks()
         self.ornate.draw()
-        sw, sh = w.winfo_screenwidth(), w.winfo_screenheight()
-        ww, wh = w.winfo_width(), w.winfo_height()
+        px, py = root.winfo_pointerxy()
+        left, top, sw, sh = layout.monitor_at(px, py) or (0, 0, w.winfo_screenwidth(), w.winfo_screenheight())
+        ww, wh = w.winfo_width(), w.winfo_height()          # o monitor do mouse é o do jogo, que pode não ser o principal
         pinned = self.app.cfg.get("overlay_pinned") and self.app.cfg.get("overlay_pos")
         if pinned:
             x, y = self.app.cfg["overlay_pos"]
-            x, y = min(max(0, x), sw - 60), min(max(0, y), sh - 60)
+            x, y = min(max(left, x), sw - 60), min(max(top, y), sh - 60)
         elif keep_pos and self.pos:
             x, y = self.pos
-            y = min(y, sh - wh - 40)
+            _, ptop, _, pbottom = layout.monitor_at(x, y) or (0, top, 0, sh)
+            y = max(ptop, min(y, pbottom - wh - 40))
         else:
-            x, y = root.winfo_pointerxy()
-            x = x + 24 if x + 24 + ww < sw else x - ww - 24
-            y = min(max(10, y - wh // 3), sh - wh - 40)
+            x = px + 24 if px + 24 + ww < sw else max(left, px - ww - 24)
+            y = max(top, min(max(top + 10, py - wh // 3), sh - wh - 40))
         self.pos = (x, y)
         w.geometry(f"+{x}+{y}")
         if self.hide_job:
@@ -2450,7 +2451,9 @@ class App:
         shot = None
         if ground_reader is not None and self.cfg.get("read_ground_items", True):
             try:
-                shot = (ocr.grab_screen(), cursor_pos())
+                x, y = cursor_pos()
+                box = layout.monitor_at(x, y)              # o jogo pode estar no segundo monitor
+                shot = (ocr.grab_screen(box), (x - box[0], y - box[1]) if box else (x, y))
             except Exception:
                 shot = None
         time.sleep(0.03)
