@@ -1,4 +1,5 @@
-- Etapa da build: entrar num mapa de endgame com um personagem ainda na campanha (mapa de um amigo, ou outro personagem seu) não troca mais a etapa. E, se ela trocar sozinha, volta quando você voltar aos atos.
+- Bônus da campanha: a Final Letter (Deshar, Ato 2, 2 pontos de passiva) podia sumir do aviso quando o livro de pontos de outro chefe era usado na cidade. Agora cada entrega é marcada certo.
+- (1.6.5) Etapa da build: entrar num mapa de endgame com um personagem ainda na campanha (mapa de um amigo, ou outro personagem seu) não troca mais a etapa. E, se ela trocar sozinha, volta quando você voltar aos atos.
 - (1.6.4) Modo Remote Play: os bônus permanentes da campanha também aparecem, uma vez por mapa.
 - (1.6.4) Build de uma classe sem personagem no PoB: os itens são avaliados só pelo guia, sem comparar com o personagem antigo.
 - (1.6.3) Ajustes → Modo Remote Play (Steam): a janelinha também aparece quando você joga à distância pelo Steam.

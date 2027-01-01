@@ -164,9 +164,24 @@ class Tracker:
         return self.cfg.setdefault("campaign", {}).setdefault(guide or "-", {"done": [], "seen": []})
 
     def mark(self, guide, rid):
-        done = self.state(guide)["done"]
-        if rid not in done:
-            done.append(rid)
+        st = self.state(guide)
+        if rid not in st["done"]:
+            st["done"].append(rid)
+            if BY_ID.get(rid) and BY_ID[rid].points:      # clicou antes de o jogo avisar dos pontos
+                st["hand"] = rid
+
+    @staticmethod
+    def _earned(st, code):
+        """De qual recompensa são os 2 pontos que o jogo acabou de dar no mapa "code"; None se já estava marcada.
+        O livro do chefe pode ser usado depois, em outro mapa: só vale o que fica em mapa já visitado."""
+        left = [r for r in REWARDS if r.points and r.id not in st["done"] and set(r.areas) & set(st["seen"] + [code])]
+        here = next((r for r in left if code in r.areas), None)
+        hand = BY_ID.get(st.pop("hand", ""))
+        if here or hand:
+            return here
+        act = code[:2] if re.match(r"G\d", code) else ""
+        return next((r for r in left if code in r.points), None) \
+            or next((r for r in reversed(left) if not act or r.areas[0][:2] == act), None)
 
     def feed(self, log, guide):
         """Anota o que é novo no log: mapas visitados e pontos recebidos. Personagem novo (The Riverbank) zera."""
@@ -178,10 +193,11 @@ class Tracker:
             if kind == 0:
                 if code == "G1_1":
                     st["done"], st["seen"] = [], []
+                    st.pop("hand", None)
                 if code not in st["seen"] and re.match(r"G\d", code):
                     st["seen"].append(code)
             else:
-                r = next((r for r in REWARDS if code in r.points and r.id not in st["done"]), None)
+                r = self._earned(st, code)
                 if r:
                     st["done"].append(r.id)
             self.cfg["campaign_ts"] = t
